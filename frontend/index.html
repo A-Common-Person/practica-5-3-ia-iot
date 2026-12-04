@@ -12,7 +12,7 @@
 <p id="hint" role="status">Habilita el control para comenzar.</p>
 <div class="selectors"><label>Destino<select id="mode"><option value="local">Local · ensayo sin envío</option><option value="aws">AWS · registro virtual</option></select></label>
 <label>Interpretación<select id="provider"><option value="local">Ensayo de texto local</option><option value="gemini">Google Gemini</option><option value="groq">Groq + Whisper</option></select></label></div>
-<p>Con Gemini o Groq, tu grabación se envía al proveedor seleccionado. Graba solo tu voz, hasta 8 segundos.</p>
+<p>Con Gemini o Groq, tu grabación se envía al proveedor seleccionado. Habla a tu ritmo y pulsa Finalizar cuando termines. Una orden por grabación, hasta 60 segundos.</p>
 <form id="phrase"><label for="text">Entrada de texto de prueba</label><div class="actions"><input maxlength="400" id="text" placeholder="Ej. Levanta el brazo" required><button id="try" disabled>Interpretar</button></div></form>
 </div></section><section class="col-lg-5"><div class="card proposal"><h2>Propuesta de movimiento</h2><label>Transcripción</label><p id="transcript">—</p><dl><dt>Intención</dt><dd id="intent">—</dd><dt>Latencia de interpretación</dt><dd id="latency">—</dd></dl><pre id="json">Sin propuesta</pre><button class="primary" id="confirm" disabled>Confirmar movimiento</button></div></section></div>
 <section class="card"><div class="line"><h2>Conexión y monitoreo</h2><button id="health">Comprobar API</button></div>

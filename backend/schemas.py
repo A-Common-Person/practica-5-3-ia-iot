@@ -26,8 +26,12 @@ def validate_proposal(raw, catalog, transcript=None):
     value = Proposal.model_validate_json(raw)
     if transcript is not None:
         value.transcripcion = transcript
-    actual = PHRASES.get(normalize(value.transcripcion))
-    if (not value.valido or actual is None or actual != value.codigo or actual not in catalog
+    words = normalize(value.transcripcion)
+    actual = PHRASES.get(words)
+    blocked = (not words or words == "gira" or
+               re.search(r"\b(no|nunca|tampoco|quizas|tal vez|luego|despues)\b|[¿?]", words) or
+               re.search(r"\b(?:y|e)\s+(?:avanz|retroced|gir|sub|baj|det|par|levant|mov|muev)", words))
+    if (not value.valido or blocked or value.codigo not in catalog or (actual is not None and actual != value.codigo)
             or not 500 <= value.duracion_ms <= 1000):
         return Proposal(valido=False, transcripcion=value.transcripcion, codigo=None, duracion_ms=0)
     return value

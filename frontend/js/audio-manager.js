@@ -18,7 +18,7 @@ export class AudioManager {
     if(gen!==this.generation) { stream.getTracks().forEach(t=>t.stop()); return; }
     this.stream=stream;
     try {
-      const rec=this.rec=new MediaRecorder(stream,{mimeType:mime});
+      const rec=this.rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});
       const chunks=[]; let bytes=0;
       rec.ondataavailable=e=>{
         if(gen!==this.generation) return;
@@ -37,7 +37,10 @@ export class AudioManager {
       this.context.createMediaStreamSource(stream).connect(analyser);
       const samples=new Uint8Array(analyser.fftSize);
       const draw=()=>{ analyser.getByteTimeDomainData(samples); this.wave(samples); this.frame=requestAnimationFrame(draw); };
-      draw(); rec.start(200); this.timer=setTimeout(()=>this.finish(),7700);
+      draw(); rec.start(200); this.timer=setTimeout(()=>{
+        if(gen!==this.generation || rec.state!=='recording') return;
+        this.cancel(); fail(Error('Límite de 60 segundos. Vuelve a grabar y pulsa Finalizar.'));
+      },60000);
     } catch(e) {this.cancel(); throw e;}
   }
 }

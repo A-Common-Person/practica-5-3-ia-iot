@@ -96,8 +96,8 @@ def decode(data, mime):
             output.setparams((1,2,16000,0,"NONE",""))
             for frame in source.decode(audio=0):
                 duration += frame.samples/frame.sample_rate
-                if duration > 8.00001:
-                    raise HTTPException(413, "La grabación supera los 8 segundos")
+                if duration > 60.00001:
+                    raise HTTPException(413, "La grabación supera los 60 segundos")
                 for chunk in convert.resample(frame):
                     output.writeframes(bytes(chunk.planes[0])[:chunk.samples*2])
             if duration < 0.12:

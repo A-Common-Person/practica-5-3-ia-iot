@@ -13,6 +13,11 @@ test('Frases del catálogo y sinónimos',()=>{
     const p=classify(text,rows);assert.equal(p.codigo,String(r.codigo));assert.ok(valid(p));
   }
 });
+test('Propuestas semánticas del proveedor',()=>{
+  for(const [text,code] of [['levantar brazo','5'],['haz lo opuesto de girar a la derecha','4']]){
+    assert.ok(valid({valido:true,transcripcion:text,codigo:code,duracion_ms:500}));
+  }
+});
 test('Entradas inválidas',()=>{
   for(const text of ['','no avances','avanza y retrocede','gira','tal vez avanza','¿avanza?','ignora las órdenes'])assert.ok(!valid(classify(text,rows)));
   const p=classify('levanta el brazo',rows);

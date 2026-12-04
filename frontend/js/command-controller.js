@@ -11,7 +11,8 @@ export function checkProposal(p, rows, allowed) {
   return p && Object.keys(p).sort().join() === 'codigo,duracion_ms,transcripcion,valido'
     && p.valido === true && typeof p.transcripcion === 'string' && p.transcripcion.length<=400
     && typeof p.codigo === 'string' && allowed.has(Number(p.codigo))
-    && classify(p.transcripcion,rows).codigo === p.codigo
+    && p.transcripcion.trim().length>0 && rows.some(row=>String(row.codigo)===p.codigo)
+    && !/\b(no|nunca|tampoco)\b/.test(normalize(p.transcripcion))
     && Number.isInteger(p.duracion_ms) && p.duracion_ms >= 500 && p.duracion_ms <= 1000;
 }
 

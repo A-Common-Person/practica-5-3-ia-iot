@@ -22,6 +22,9 @@ class Validation(unittest.TestCase):
         for r in ROWS:
             for phrase in r["frases"]:
                 self.assertTrue(validate_proposal(raw(transcripcion=phrase,codigo=str(r["codigo"])),codes).valido)
+    def test_natural_proposals(self):
+        for text, code in [("levantar brazo","5"),("haz lo opuesto de girar a la derecha","4")]:
+            self.assertTrue(validate_proposal(raw(transcripcion=text,codigo=code),codes).valido)
     def test_rejections(self):
         for change in ({"codigo":"90"},{"duracion_ms":1001},{"duracion_ms":-1},{"transcripcion":"no subas el brazo"},
                        {"transcripcion":"gira"},{"transcripcion":"avanza y detente"},{"transcripcion":""}):
@@ -49,7 +52,7 @@ class Endpoint(unittest.TestCase):
         return self.client.post("/voice/interpret",data={"proveedor":"groq"},files={"audio":("clip",contents,mime)})
     def test_inputs(self):
         self.assertFalse(self.post(wav(.5,silent=True)).json()["valido"])
-        self.assertEqual(self.post(wav(9)).status_code,413)
+        self.assertEqual(self.post(wav(61)).status_code,413)
         self.assertEqual(self.post(b"bad").status_code,422)
         self.assertEqual(self.post(b"bad","text/html").status_code,415)
         self.assertEqual(self.post(bytes(2000001)).status_code,413)

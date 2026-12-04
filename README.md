@@ -63,7 +63,7 @@ Se reutiliza la escritura virtual de 5.2, que registra y difunde sin enviar al d
 | 13 | Sonido | Toca la bocina |
 | 15 | Luz | Alterna la luz |
 
-**Límite de vocabulario.** El modelo interpreta español y la validación exige correspondencia con una de las frases de `frontend/catalogo.json`. Se aceptan variantes de acentos, mayúsculas y «por favor». Una formulación válida pero desconocida debe rechazarse. Para ampliar el vocabulario, añade la frase a su código y prueba también una negación y una combinación ambigua. Los códigos 7 y 8 carecen de mecanismo en esta unidad y el 14 inicia una demo.
+**Voz natural.** Pulsa Grabar, expresa una sola intención y pulsa Finalizar. El límite técnico es de 60 segundos o 2 MB. Al vencer el tiempo se descarta el audio. Gemini y Groq interpretan el significado, incluidos infinitivos y opuestos explícitos. El ensayo de texto local sigue usando frases del catálogo. Revisa el sentido del giro antes de confirmar.
 
 ## Arranque local y servicio en EC2 Windows
 
