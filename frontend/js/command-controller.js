@@ -44,7 +44,10 @@ export class Controller {
     try {
       const p=await getProposal();
       if (ticket!==this.epoch) return;
-      if (!this.validate(p)) throw Error('Instrucción rechazada. Usa una frase afirmativa con un solo movimiento.');
+      if (!this.validate(p)) {
+        await this.stop('Instrucción rechazada. Usa una frase afirmativa con un solo movimiento.',false,true);
+        return;
+      }
       this.proposal=Object.freeze({...p}); this.show('PROPUESTA');
       this.expire=setTimeout(()=>this.stop('La propuesta venció.',false),15000);
     } catch(e) { if(ticket===this.epoch) await this.stop(e.message,true,true); }

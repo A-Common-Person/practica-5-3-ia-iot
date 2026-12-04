@@ -24,6 +24,11 @@ test('Confirmación única, fin de pulso y STOP',async()=>{
   await Promise.all([ctl.confirm(),ctl.confirm()]);
   await new Promise(r=>setTimeout(r,550));assert.deepEqual(sent,[5,9]);assert.equal(ctl.state,'DESARMADO');
 });
+test('Rechazar una frase deja el transporte sin órdenes',async()=>{
+  const sent=[];const ctl=setup(async c=>sent.push(c));
+  ctl.arm();await ctl.interpret(()=>classify('no avances',rows));await ctl.confirm();
+  assert.deepEqual(sent,[]);assert.equal(ctl.state,'ERROR');
+});
 test('STOP descarta una interpretación tardía',async()=>{
   const sent=[];const ctl=setup(async c=>sent.push(c));let finish;
   ctl.arm();const interpretation=ctl.interpret(()=>new Promise(r=>{finish=r;}));
