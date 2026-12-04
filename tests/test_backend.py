@@ -1,0 +1,74 @@
+import io
+import json
+import sys
+import unittest
+import wave
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"backend"))
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+from main import app, authorize
+from providers import PROVIDERS
+from schemas import ROWS, Proposal, validate_proposal
+
+codes = {str(r["codigo"]) for r in ROWS}
+def raw(**change):
+    return json.dumps(dict({"valido":True,"transcripcion":"sube el brazo","codigo":"5","duracion_ms":500},**change))
+
+class Validation(unittest.TestCase):
+    def test_catalog(self):
+        for r in ROWS:
+            for phrase in r["frases"]:
+                self.assertTrue(validate_proposal(raw(transcripcion=phrase,codigo=str(r["codigo"])),codes).valido)
+    def test_rejections(self):
+        for change in ({"codigo":"90"},{"duracion_ms":1001},{"duracion_ms":-1},{"transcripcion":"no subas el brazo"},
+                       {"transcripcion":"gira"},{"transcripcion":"avanza y detente"},{"transcripcion":""}):
+            self.assertFalse(validate_proposal(raw(**change),codes).valido)
+        for change in ({"valido":1},{"codigo":5},{"duracion_ms":"500"},{"sql":"datos"}):
+            with self.assertRaises(ValidationError):
+                validate_proposal(raw(**change),codes)
+        self.assertFalse(validate_proposal(raw(),{"1"}).valido)
+
+def wav(seconds,silent=False):
+    data=io.BytesIO()
+    with wave.open(data,"wb") as f:
+        f.setparams((1,2,16000,0,"NONE",""))
+        f.writeframes((b'\x00\x00' if silent else b'\x00\x04')*int(16000*seconds))
+    return data.getvalue()
+
+class Endpoint(unittest.TestCase):
+    def setUp(self):
+        self.client=TestClient(app)
+        app.dependency_overrides[authorize]=lambda: codes
+    def tearDown(self):
+        app.dependency_overrides.clear()
+        self.client.close()
+    def post(self,contents,mime="audio/wav"):
+        return self.client.post("/voice/interpret",data={"proveedor":"groq"},files={"audio":("clip",contents,mime)})
+    def test_inputs(self):
+        self.assertFalse(self.post(wav(.5,silent=True)).json()["valido"])
+        self.assertEqual(self.post(wav(9)).status_code,413)
+        self.assertEqual(self.post(b"bad").status_code,422)
+        self.assertEqual(self.post(b"bad","text/html").status_code,415)
+        self.assertEqual(self.post(bytes(2000001)).status_code,413)
+    def test_auth(self):
+        app.dependency_overrides.clear()
+        self.assertIn(self.post(wav(.2)).status_code,(401,403))
+    def test_valid_audio_and_noise_rejection(self):
+        async def fake(w,t,c):
+            self.assertEqual(w[:4],b'RIFF')
+            return Proposal(valido=False,transcripcion="",codigo=None,duracion_ms=0)
+        with patch.dict(PROVIDERS,groq=fake):
+            response=self.post(wav(.5))
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertFalse(response.json()["valido"])
+    def test_provider_failures(self):
+        for code in (429,504,502):
+            async def failure(*args):
+                if code==504:raise TimeoutError()
+                if code==502:raise ValueError()
+                problem=Exception();problem.status_code=429;raise problem
+            with patch.dict(PROVIDERS,groq=failure):
+                self.assertEqual(self.post(wav(.2)).status_code,code)

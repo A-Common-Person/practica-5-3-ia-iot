@@ -1,0 +1,2 @@
+include: [frontend]
+exclude: [backend, tests, README.md, package.json, .gitignore]

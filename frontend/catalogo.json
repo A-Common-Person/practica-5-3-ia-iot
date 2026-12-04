@@ -1,0 +1,118 @@
+[
+  {
+    "codigo": 1,
+    "nombre": "Avanzar",
+    "frases": [
+      "avanza",
+      "avanza un poco",
+      "avanza hacia adelante",
+      "mueve el carrito hacia adelante",
+      "adelante",
+      "muévete hacia adelante"
+    ]
+  },
+  {
+    "codigo": 2,
+    "nombre": "Retroceder",
+    "frases": [
+      "retrocede",
+      "muévete hacia atrás",
+      "da marcha atrás",
+      "retrocede un poco",
+      "ve hacia atrás"
+    ]
+  },
+  {
+    "codigo": 3,
+    "nombre": "Girar cabina a la derecha",
+    "frases": [
+      "gira la cabina a la derecha",
+      "gira a la derecha",
+      "rota la cabina hacia la derecha"
+    ]
+  },
+  {
+    "codigo": 4,
+    "nombre": "Girar cabina a la izquierda",
+    "frases": [
+      "gira la cabina a la izquierda",
+      "gira a la izquierda",
+      "rota la cabina hacia la izquierda"
+    ]
+  },
+  {
+    "codigo": 5,
+    "nombre": "Subir pala",
+    "frases": [
+      "sube la pala",
+      "levanta el brazo",
+      "sube el brazo",
+      "eleva la pala",
+      "levanta la pala"
+    ]
+  },
+  {
+    "codigo": 6,
+    "nombre": "Bajar pala",
+    "frases": [
+      "baja la pala",
+      "baja la cuchara",
+      "baja el brazo",
+      "desciende el brazo"
+    ]
+  },
+  {
+    "codigo": 9,
+    "nombre": "DETENER",
+    "frases": [
+      "detente",
+      "detén todos los movimientos",
+      "alto",
+      "para",
+      "detén el carrito",
+      "para el carrito"
+    ]
+  },
+  {
+    "codigo": 10,
+    "nombre": "Diagonal izquierda",
+    "frases": [
+      "avanza en diagonal a la izquierda",
+      "diagonal izquierda"
+    ]
+  },
+  {
+    "codigo": 11,
+    "nombre": "Diagonal derecha",
+    "frases": [
+      "avanza en diagonal a la derecha",
+      "diagonal derecha"
+    ]
+  },
+  {
+    "codigo": 12,
+    "nombre": "Velocidad",
+    "frases": [
+      "cambia la velocidad",
+      "alterna la velocidad"
+    ]
+  },
+  {
+    "codigo": 13,
+    "nombre": "Sonido",
+    "frases": [
+      "activa el sonido",
+      "haz sonar la bocina",
+      "toca la bocina"
+    ]
+  },
+  {
+    "codigo": 15,
+    "nombre": "Luz",
+    "frases": [
+      "alterna la luz",
+      "activa la luz",
+      "cambia la luz"
+    ]
+  }
+]

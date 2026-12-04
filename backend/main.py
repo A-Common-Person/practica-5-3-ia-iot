@@ -1,0 +1,146 @@
+import asyncio
+import io
+import time
+import wave
+from array import array
+from collections import defaultdict, deque
+from typing import Annotated, Literal
+
+import av
+import httpx
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import ValidationError
+from starlette.responses import JSONResponse
+
+from providers import PROVIDERS
+from schemas import Proposal, ROWS
+
+load_dotenv()
+API = "https://vehiculo-iot-erik.duckdns.org"
+LIMIT = 2_000_000
+app = FastAPI(title="Intérprete de voz · Práctica 5.3")
+
+class UploadLimit:
+    """Bound the full multipart body before the framework parses upload parts."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method") != "POST":
+            return await self.app(scope, receive, send)
+        body = bytearray()
+        while True:
+            chunk = await receive()
+            if chunk["type"] == "http.disconnect":
+                return
+            if len(body) + len(chunk.get("body", b"")) > LIMIT + 16384:
+                return await JSONResponse({"detail":"Máximo 2 MB de audio"},413)(scope,receive,send)
+            body.extend(chunk.get("body", b""))
+            if not chunk.get("more_body"):
+                break
+        async def bounded_receive():
+            nonlocal body
+            if body is None:
+                return await receive()
+            message = {"type":"http.request", "body":bytes(body), "more_body":False}
+            body = None
+            return message
+        await self.app(scope,bounded_receive,send)
+
+app.add_middleware(UploadLimit)
+app.add_middleware(CORSMiddleware, allow_origins=["https://a-common-person.github.io",
+    "http://localhost:5500", "http://127.0.0.1:5500"], allow_methods=["POST"],
+    allow_headers=["Authorization", "Content-Type"])
+recent = defaultdict(deque)
+formats = {"audio/webm":"matroska,webm", "audio/ogg":"ogg", "audio/mp4":"mov,mp4,m4a,3gp,3g2,mj2",
+           "audio/wav":"wav"}
+
+async def authorize(credentials: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
+    headers = {"Authorization": "Bearer " + credentials.credentials}
+    try:
+        async with httpx.AsyncClient(base_url=API, headers=headers, timeout=5) as client:
+            me, commands = await asyncio.gather(client.get("/auth/me"), client.get("/vehiculos/1/comandos"))
+            for reply in (me, commands):
+                if reply.status_code in (401,403):
+                    raise HTTPException(reply.status_code, "Se requiere acceso a la unidad 1")
+                reply.raise_for_status()
+            user = me.json()["id_usuario"]
+            catalog = {str(item["codigo"]) for item in commands.json()
+                       if item["activo"] is True and item["id_vehiculo"] == 1}
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        raise HTTPException(503, "No se pudo verificar la sesión y el catálogo")
+    now = time.monotonic()
+    for key in list(recent):
+        if not recent[key] or recent[key][-1] <= now-60:
+            del recent[key]
+    history = recent[user]
+    while history and history[0] <= now-60:
+        history.popleft()
+    if len(history) >= 8:
+        raise HTTPException(429, "Límite de ocho consultas por minuto")
+    history.append(now)
+    return catalog & {str(r["codigo"]) for r in ROWS}
+
+def decode(data, mime):
+    pcm = io.BytesIO()
+    with av.open(io.BytesIO(data), options={"protocol_whitelist":"file,pipe"}, format={"audio/webm":"webm",
+            "audio/ogg":"ogg","audio/mp4":"mp4","audio/wav":"wav"}[mime]) as source:
+        if len(source.streams)!=1 or not source.streams.audio:
+            raise ValueError()
+        duration = 0
+        convert = av.AudioResampler(format="s16", layout="mono", rate=16000)
+        with wave.open(pcm,"wb") as output:
+            output.setparams((1,2,16000,0,"NONE",""))
+            for frame in source.decode(audio=0):
+                duration += frame.samples/frame.sample_rate
+                if duration > 8.00001:
+                    raise HTTPException(413, "La grabación supera los 8 segundos")
+                for chunk in convert.resample(frame):
+                    output.writeframes(bytes(chunk.planes[0])[:chunk.samples*2])
+            if duration < 0.12:
+                raise ValueError()
+            for chunk in convert.resample(None):
+                output.writeframes(bytes(chunk.planes[0])[:chunk.samples*2])
+    decoded = pcm.getvalue()
+    with wave.open(io.BytesIO(decoded),"rb") as checked:
+        samples = array("h", checked.readframes(checked.getnframes()))
+    if not samples or max(map(abs,samples)) < 96:
+        return None
+    return decoded
+
+@app.post("/voice/interpret", response_model=Proposal)
+async def interpret(catalog: Annotated[set, Depends(authorize)],
+                    proveedor: Annotated[Literal["gemini","groq"], Form()],
+                    audio: Annotated[UploadFile | None, File()] = None,
+                    texto: Annotated[str | None, Form(max_length=400)] = None):
+    if (audio is None) == (not texto or not texto.strip()):
+        raise HTTPException(422, "Envía audio o una frase de prueba")
+    wav = None
+    if audio:
+        mime = (audio.content_type or "").split(";")[0].lower()
+        if mime not in formats:
+            raise HTTPException(415, "Formato de audio no admitido")
+        data = await audio.read(LIMIT+1)
+        if len(data)>LIMIT:
+            raise HTTPException(413,"Máximo 2 MB")
+        try:
+            wav = await asyncio.to_thread(decode,data,mime)
+            if wav is None:
+                return Proposal(valido=False,transcripcion="",codigo=None,duracion_ms=0)
+        except (av.error.FFmpegError, ValueError, EOFError):
+            raise HTTPException(422,"Audio ilegible o incompleto")
+    try:
+        return await asyncio.wait_for(PROVIDERS[proveedor](wav,texto,catalog), timeout=25)
+    except (TimeoutError, httpx.TimeoutException):
+        raise HTTPException(504, "El proveedor tardó demasiado")
+    except (ValidationError, ValueError, TypeError):
+        raise HTTPException(502, "Respuesta IA inválida")
+    except RuntimeError:
+        raise HTTPException(503, "Revisa la configuración del proveedor")
+    except Exception as exc:
+        if 429 in (getattr(exc,"status_code",None), getattr(exc,"code",None)):
+            raise HTTPException(429,"Cuota del proveedor agotada")
+        raise HTTPException(502,"No se obtuvo respuesta válida del proveedor")

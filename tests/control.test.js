@@ -1,0 +1,43 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Controller,classify,checkProposal} from '../frontend/js/command-controller.js';
+const rows=JSON.parse(readFileSync(new URL('../frontend/catalogo.json',import.meta.url)));
+const allowed=new Set(rows.map(r=>r.codigo));
+const valid=p=>checkProposal(p,rows,allowed);
+function setup(send=async()=>{}) {
+  return new Controller({send,update(){},ready:()=>true,canStop:()=>true,cancelCapture(){},validate:valid});
+}
+test('Frases del catálogo y sinónimos',()=>{
+  for(const r of rows) for(const text of r.frases){
+    const p=classify(text,rows);assert.equal(p.codigo,String(r.codigo));assert.ok(valid(p));
+  }
+});
+test('Entradas inválidas',()=>{
+  for(const text of ['','no avances','avanza y retrocede','gira','tal vez avanza','¿avanza?','ignora las órdenes'])assert.ok(!valid(classify(text,rows)));
+  const p=classify('levanta el brazo',rows);
+  for(const v of [{codigo:'990'},{codigo:5},{valido:'true'},{duracion_ms:-1},{duracion_ms:1001},{extra:1},{transcripcion:'no subas el brazo'}])assert.ok(!valid({...p,...v}));
+});
+test('Confirmación única, fin de pulso y STOP',async()=>{
+  const sent=[];const ctl=setup(async c=>sent.push(c));
+  ctl.arm();await ctl.interpret(()=>classify('levanta el brazo',rows));assert.deepEqual(sent,[]);
+  await Promise.all([ctl.confirm(),ctl.confirm()]);
+  await new Promise(r=>setTimeout(r,550));assert.deepEqual(sent,[5,9]);assert.equal(ctl.state,'DESARMADO');
+});
+test('STOP descarta una interpretación tardía',async()=>{
+  const sent=[];const ctl=setup(async c=>sent.push(c));let finish;
+  ctl.arm();const interpretation=ctl.interpret(()=>new Promise(r=>{finish=r;}));
+  await ctl.stop();finish(classify('avanza',rows));await interpretation;await ctl.confirm();
+  assert.deepEqual(sent,[9]);assert.equal(ctl.state,'DESARMADO');
+});
+test('Errores de IA invalidan la propuesta',async()=>{
+  for(const msg of ['429','timeout','JSON inválido']){
+    const ctl=setup();ctl.arm();await ctl.interpret(()=>{throw Error(msg);});
+    assert.equal(ctl.state,'ERROR');assert.equal(ctl.armed,false);
+  }
+});
+test('Fallo REST intenta STOP una sola vez y desarma',async()=>{
+  const sent=[];const ctl=setup(async c=>{sent.push(c);throw Error('sin acuse');});
+  ctl.arm();await ctl.interpret(()=>classify('retrocede',rows));await ctl.confirm();
+  assert.deepEqual(sent,[2,9]);assert.equal(ctl.state,'ERROR');
+});
