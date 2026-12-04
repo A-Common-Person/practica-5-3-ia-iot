@@ -50,6 +50,17 @@ class Endpoint(unittest.TestCase):
         self.client.close()
     def post(self,contents,mime="audio/wav"):
         return self.client.post("/voice/interpret",data={"proveedor":"groq"},files={"audio":("clip",contents,mime)})
+    def test_short_word(self):
+        async def fake(audio, text, catalog):
+            with wave.open(io.BytesIO(audio),"rb") as clip:
+                self.assertEqual(clip.getnframes(),16000)
+                self.assertNotEqual(clip.readframes(1),bytes(2))
+            return validate_proposal(raw(transcripcion="luz",codigo="15"),catalog)
+        with patch.dict(PROVIDERS,gemini=fake):
+            response=self.client.post("/voice/interpret",data={"proveedor":"gemini"},files={"audio":("clip",wav(.23),"audio/wav")})
+            self.assertEqual(response.json()["codigo"],"15")
+            self.assertFalse(self.post(wav(.05)).json()["valido"])
+
     def test_inputs(self):
         self.assertFalse(self.post(wav(.5,silent=True)).json()["valido"])
         self.assertEqual(self.post(wav(61)).status_code,413)

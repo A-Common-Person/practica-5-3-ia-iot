@@ -109,7 +109,7 @@ el('stop').onclick=()=>controller.stop();
 el('confirm').onclick=()=>controller.confirm();
 el('record').onclick=async()=>{
   const ticket=controller.epoch;
-  controller.show('GRABANDO');
+  controller.show('PREPARANDO','Abriendo el micrófono…');
   try {
     await mic.start(blob=>{
       if(provider()!=='local') return propose(blob,null);
@@ -117,6 +117,7 @@ el('record').onclick=async()=>{
       audioUrl=URL.createObjectURL(blob);el('playback').src=audioUrl;el('playback').hidden=false;
       controller.stop('Grabación local lista para escuchar. Para transcribirla elige un proveedor y graba de nuevo.',false);
     },e=>controller.stop(e.message,false,true));
+    if(ticket===controller.epoch && mic.rec?.state==='recording') controller.show('GRABANDO');
   } catch(e) {
     if(ticket===controller.epoch) controller.stop('Micrófono: '+e.message+' · Habilita y usa el texto de prueba.',false,true);
   }
@@ -132,7 +133,7 @@ el('login').onsubmit=async e=>{
   const pass=el('password').value;el('password').value='';
   try {
     const name=await api.login(el('email').value.trim(),pass);
-    restOK=true; el('session').textContent='Sesión activa · '+name;el('api').textContent='Disponible';
+    restOK=true; el('session').textContent='Sesión activa · '+name+' · Mandos activos: '+[...api.catalog.keys()].map(code=>labels.get(code)+' ('+code+')').join(', ');el('api').textContent='Disponible';
     if(remote)ws.start(); await health();
   } catch(e){el('session').textContent=e.message;log(e.message);}
   finally{loggingIn=false; update(controller.state,'');}

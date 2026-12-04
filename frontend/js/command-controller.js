@@ -46,7 +46,9 @@ export class Controller {
       const p=await getProposal();
       if (ticket!==this.epoch) return;
       if (!this.validate(p)) {
-        await this.stop('Instrucción rechazada. Usa una frase afirmativa con un solo movimiento.',false,true);
+        const unclear=p?.valido===false && p.transcripcion==='';
+        await this.stop(unclear?'No se distinguió la voz. Espera a ver GRABANDO y repite la orden.':
+          'Instrucción rechazada. Comprueba la transcripción y los mandos activos de la unidad.',false,true);
         return;
       }
       this.proposal=Object.freeze({...p}); this.show('PROPUESTA');

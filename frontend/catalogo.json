@@ -78,7 +78,9 @@
     "nombre": "Diagonal izquierda",
     "frases": [
       "avanza en diagonal a la izquierda",
-      "diagonal izquierda"
+      "diagonal izquierda",
+      "diagonal a la izquierda",
+      "en diagonal hacia la izquierda"
     ]
   },
   {
@@ -86,7 +88,9 @@
     "nombre": "Diagonal derecha",
     "frases": [
       "avanza en diagonal a la derecha",
-      "diagonal derecha"
+      "diagonal derecha",
+      "diagonal a la derecha",
+      "en diagonal hacia la derecha"
     ]
   },
   {
@@ -103,7 +107,11 @@
     "frases": [
       "activa el sonido",
       "haz sonar la bocina",
-      "toca la bocina"
+      "toca la bocina",
+      "sonido",
+      "bocina",
+      "claxon",
+      "suena la bocina"
     ]
   },
   {
@@ -112,7 +120,11 @@
     "frases": [
       "alterna la luz",
       "activa la luz",
-      "cambia la luz"
+      "cambia la luz",
+      "luz",
+      "luces",
+      "enciende la luz",
+      "prende las luces"
     ]
   }
 ]

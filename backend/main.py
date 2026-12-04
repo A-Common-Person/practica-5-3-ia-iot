@@ -101,9 +101,13 @@ def decode(data, mime):
                 for chunk in convert.resample(frame):
                     output.writeframes(bytes(chunk.planes[0])[:chunk.samples*2])
             if duration < 0.12:
-                raise ValueError()
+                return None
             for chunk in convert.resample(None):
                 output.writeframes(bytes(chunk.planes[0])[:chunk.samples*2])
+            # Preserve short words while providing a full second of input to the provider.
+            remaining = 16000 - output.getnframes()
+            if remaining > 0:
+                output.writeframes(bytes(remaining * 2))
     decoded = pcm.getvalue()
     with wave.open(io.BytesIO(decoded),"rb") as checked:
         samples = array("h", checked.readframes(checked.getnframes()))
