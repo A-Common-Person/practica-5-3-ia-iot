@@ -42,6 +42,17 @@ def wav(seconds,silent=False):
     return data.getvalue()
 
 class Endpoint(unittest.TestCase):
+    def test_dialog_turn_with_history(self):
+        from schemas import DialogReply
+        history=[{"rol":"usuario","texto":"¿Qué giros hay?"}]
+        async def answer(text,previous,catalog):
+            self.assertEqual(previous,history)
+            self.assertEqual(text,"¿Y hacia dónde?")
+            return DialogReply(respuesta="A izquierda o derecha.",propuesta=None)
+        with patch("main.conversar",answer):
+            response=self.client.post("/voice/interpret",data={"proveedor":"gemini",
+                "texto":"¿Y hacia dónde?","historial":json.dumps(history)})
+            self.assertEqual(response.json(),{"respuesta":"A izquierda o derecha.","propuesta":None})
     def setUp(self):
         self.client=TestClient(app)
         app.dependency_overrides[authorize]=lambda: codes

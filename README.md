@@ -8,6 +8,12 @@ Aplicación independiente para la **unidad 1**, con la ESP apagada. Permite grab
 
 Selecciona Google Gemini, inicia sesión en CONTROL y elige la activación Alexa. Al habilitar el control se abre el micrófono para una orden. Di «Alexa, avanza» o «Alexa, haz lo opuesto de girar a la derecha» y pulsa Finalizar. La transcripción debe incluir la invocación al inicio. Comprueba Avanzar (1) o Girar la cabina a la izquierda (4) antes de confirmar. El profesor puede usar una cuenta CONTROL de prueba con permiso de operación sobre la unidad 1. Comparte sus datos en privado.
 
+### Conversación por voz
+
+Selecciona **Alexa · conversación por voz**, inicia sesión y habilita el micrófono una vez. Con la página visible, el reconocimiento de voz del navegador espera «Alexa». Puedes decir el nombre solo o seguido de la primera frase. Gemini recibe los turnos posteriores y hasta ocho mensajes recientes de esa sesión. Responde en pantalla y en voz alta cuando el navegador dispone de síntesis. Prueba «Alexa», «¿Qué puedo hacer con la cabina?» y «¿Y hacia el otro lado?». Las preguntas no envían movimientos. Una orden como «gira la cabina a la izquierda» muestra la propuesta para confirmar. Tras el pulso, el modo continúa si la parada se completó correctamente.
+
+**DETENER**, Escape o «detente» terminan la conversación, cancelan cualquier propuesta y envían STOP al destino seleccionado. La parada por voz se resuelve en el cliente al recibir la frase del reconocedor. El botón funciona también si falla el reconocimiento. Ocultar la página cierra la escucha. La compatibilidad y los permisos del reconocimiento dependen del navegador; este puede usar servicios externos para transcribir incluso mientras espera la invocación. Si la API de reconocimiento falta, la entrada de texto permite probar la conversación. El historial existe en la memoria de la sesión.
+
 ## Primer ensayo
 
 1. Deja **Local · ensayo sin envío** y **Ensayo de texto local**. Pulsa **Habilitar control**, escribe «levanta el brazo» y pulsa **Interpretar**. Debes ver **Subir pala, código 5**. Al confirmar, la consola muestra el 5 seguido por el 9. La decisión local usa el catálogo de frases.

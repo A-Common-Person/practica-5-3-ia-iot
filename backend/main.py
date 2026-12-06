@@ -1,4 +1,5 @@
 import asyncio
+import json
 import io
 import time
 import wave
@@ -15,8 +16,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
-from providers import PROVIDERS
-from schemas import Proposal, ROWS
+from providers import PROVIDERS, conversar
+from schemas import DialogReply, Proposal, ROWS
 
 load_dotenv()
 API = "https://vehiculo-iot-erik.duckdns.org"
@@ -115,13 +116,23 @@ def decode(data, mime):
         return None
     return decoded
 
-@app.post("/voice/interpret", response_model=Proposal)
+@app.post("/voice/interpret", response_model=Proposal | DialogReply)
 async def interpret(catalog: Annotated[set, Depends(authorize)],
                     proveedor: Annotated[Literal["gemini","groq"], Form()],
+                    historial: Annotated[str | None, Form(max_length=5000)] = None,
                     audio: Annotated[UploadFile | None, File()] = None,
                     texto: Annotated[str | None, Form(max_length=400)] = None):
     if (audio is None) == (not texto or not texto.strip()):
         raise HTTPException(422, "Envía audio o una frase de prueba")
+    if historial is not None:
+        try:
+            turns = json.loads(historial)
+        except ValueError:
+            raise HTTPException(422, "Historial inválido")
+        if (proveedor != "gemini" or audio or not isinstance(turns,list) or len(turns)>8 or
+            any(not isinstance(t,dict) or set(t)!={"rol","texto"} or t["rol"] not in ("usuario","asistente")
+                or not isinstance(t["texto"],str) or len(t["texto"])>400 for t in turns)):
+            raise HTTPException(422, "Turno de conversación inválido")
     wav = None
     if audio:
         mime = (audio.content_type or "").split(";")[0].lower()
@@ -137,6 +148,8 @@ async def interpret(catalog: Annotated[set, Depends(authorize)],
         except (av.error.FFmpegError, ValueError, EOFError):
             raise HTTPException(422,"Audio ilegible o incompleto")
     try:
+        if historial is not None:
+            return await asyncio.wait_for(conversar(texto,turns,catalog),timeout=25)
         return await asyncio.wait_for(PROVIDERS[proveedor](wav,texto,catalog), timeout=25)
     except (TimeoutError, httpx.TimeoutException):
         raise HTTPException(504, "El proveedor tardó demasiado")

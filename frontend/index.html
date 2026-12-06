@@ -8,7 +8,8 @@
 <div class="row g-3"><section class="col-lg-7"><div class="card input"><div class="line"><h2>Micrófono</h2><output id="state">DESARMADO</output></div>
 <canvas id="wave" width="740" height="84" aria-label="Onda del micrófono"></canvas>
 <audio id="playback" hidden controls aria-label="Escuchar la grabación local"></audio>
-<label>Activación<select id="activation"><option value="manual">Grabación manual</option><option value="alexa">Alexa · di su nombre y la orden</option></select></label>
+<label>Activación<select id="activation"><option value="manual">Grabación manual</option><option value="alexa">Alexa · di su nombre y la orden</option><option value="dialog">Alexa · conversación por voz</option></select></label>
+<p id="dialog-help" hidden>Habilita la escucha y di «Alexa». El navegador puede usar su servicio de voz. Después puedes seguir hablando y decir «detente» para terminar.</p>
 <div class="actions"><button id="arm" class="primary">Habilitar control</button><button id="record" disabled>Grabar</button><button id="finish" disabled>Finalizar</button><button id="cancel">Cancelar</button></div>
 <p id="hint" role="status">Habilita el control para comenzar.</p>
 <div class="selectors"><label>Destino<select id="mode"><option value="local">Local · ensayo sin envío</option><option value="aws">AWS · registro virtual</option></select></label>

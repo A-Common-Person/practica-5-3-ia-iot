@@ -65,7 +65,11 @@ export class Controller {
     if (codigo==='9') return this.stop();
     clearTimeout(this.expire); this.proposal=null; this.active=true; this.armed=false;
     const ticket=this.epoch; this.show('CONFIRMADO');
-    this.pulse=setTimeout(()=>this.stop('Fin del pulso · DETENER'),duracion_ms);
+    this.pulse=setTimeout(async()=>{
+      const stopped=ticket+1;
+      await this.stop('Fin del pulso · DETENER');
+      if(this.epoch===stopped && this.state==='DESARMADO') this.onPulseComplete?.();
+    },duracion_ms);
     try { await this.send(Number(codigo)); }
     catch(e) { if(ticket===this.epoch) await this.stop(e.message,true,true); }
   }

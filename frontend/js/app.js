@@ -6,6 +6,9 @@ import {AudioManager} from './audio-manager.js';
 import {Controller,checkProposal,classify,invoked} from './command-controller.js';
 import {el,log,wave} from './ui.js';
 
+import {ListenSession,voiceIntent} from './conversation.js';
+let dialog=null;
+const isDialog=()=>el('activation').value==='dialog';
 const api=new Api(), mic=new AudioManager(wave), pending=new Map();
 let connected=false, restOK=false, remote=false, request=null, loggingIn=false, audioUrl=null;
 const provider=()=>el('provider').value;
@@ -16,11 +19,16 @@ const controller=new Controller({send,update,ready,canStop:()=>!remote || Boolea
   cancelCapture:()=>{mic.cancel();request?.abort();},validate:p=>checkProposal(p,rows,allowed())});
 
 function update(state,message) {
+  if(state==='DESARMADO' && message==='Fin del pulso · DETENER' && dialog) dialog.finishing=true;
+  const endingPulse=dialog?.finishing && (!message || message==='Fin del pulso · DETENER');
+  if((state==='ERROR' || (state==='DESARMADO' && !endingPulse)) && dialog){
+    dialog.listener.close(); dialog=null; window.speechSynthesis?.cancel();
+  }
   el('state').textContent=state;
   if(message) {el('hint').textContent=message;log(message);}
   const idle=state==='HABILITADO';
   el('arm').disabled=controller.armed || controller.active || !!controller.stopping || !ready();
-  el('record').disabled=!idle;
+  el('record').disabled=!idle || isDialog();
   el('try').disabled=!idle; el('finish').disabled=state!=='GRABANDO';
   el('confirm').disabled=state!=='PROPUESTA';
   for(const id of ['provider','mode','signin','activation']) el(id).disabled=controller.active || !!controller.stopping || loggingIn;
@@ -34,6 +42,7 @@ function update(state,message) {
     el('intent').textContent='—'; el('json').textContent='Sin propuesta'; el('transcript').textContent='—';
     el('latency').textContent='—'; el('hint').textContent=provider()==='local'?'Escribe una frase para ensayar o graba para escuchar tu micrófono.':'Graba una instrucción o escribe una frase de prueba.';
   }
+  if(state==='HABILITADO' && isDialog()) el('hint').textContent=dialog?.awake?'Te escucho.':'Esperando «Alexa»…';
   if(state==='GRABANDO') el('hint').textContent=el('activation').value==='alexa'?
     'Di «Alexa» y la orden en una sola frase. Pulsa Finalizar cuando termines.':
     'Grabando. Pulsa Finalizar al terminar de hablar.';
@@ -108,11 +117,80 @@ async function propose(blob,text) {
     return p;
   });
 }
+controller.onPulseComplete=()=>{
+  if(dialog?.finishing){
+    dialog.finishing=false;controller.arm();
+    if(!controller.armed){controller.stop('Conversación terminada',false);return;}
+    say('Pulso terminado. Te escucho.');
+  }
+};
+function say(text) {
+  if(dialog){dialog.lastReply=text;dialog.replyTime=performance.now();}
+  el('hint').textContent=text; log('Asistente · '+text);
+  if(window.speechSynthesis && window.SpeechSynthesisUtterance){
+    window.speechSynthesis.cancel();
+    const speech=new SpeechSynthesisUtterance(text);speech.lang='es-MX';
+    window.speechSynthesis.speak(speech);
+  }
+}
+function startDialog(){
+  const listener=new ListenSession();
+  dialog={listener,awake:false,history:[]};
+  try {
+    listener.start(hear,reason=>controller.stop(reason,controller.active,true));
+  } catch {
+    el('hint').textContent='Reconocimiento de voz no disponible. Escribe «Alexa» para conversar o elige grabación manual.';
+  }
+}
+async function hear(raw){
+  const session=dialog;
+  if(!session || !raw.trim()) return;
+  const intent=voiceIntent(raw,session.awake);
+  if(intent.kind==='stop') { await controller.stop('Escucha detenida');return; }
+  const echo=raw.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const previous=session.lastReply?.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  if(window.speechSynthesis?.speaking || (echo===previous && performance.now()-session.replyTime<12000)
+      || intent.kind==='ignore' || !controller.armed) return;
+  if(!['HABILITADO','PROPUESTA'].includes(controller.state)) return;
+  session.awake=true;
+  if(intent.kind==='wake'){say('Te escucho.');return;}
+  clearTimeout(controller.expire);controller.proposal=null;
+  el('json').textContent='Sin propuesta';el('intent').textContent='—';
+  controller.show('INTERPRETANDO');el('transcript').textContent=raw;
+  const start=performance.now();
+  try{
+    request=new AbortController();
+    const reply=await interpret({provider:'gemini',text:intent.text,history:session.history,
+      token:api.token,signal:request.signal});
+    if(dialog!==session)return;
+    if(typeof reply.respuesta!=='string' || !('propuesta' in reply))throw Error('Actualiza el servicio de conversación en EC2.');
+    session.history.push({rol:'usuario',texto:intent.text},{rol:'asistente',texto:reply.respuesta});
+    session.history=session.history.slice(-8);
+    controller.show('HABILITADO');
+    el('ai').textContent='Respondió · Gemini';
+    el('latency').textContent=Math.round(performance.now()-start)+' ms';
+    el('transcript').textContent=raw;log('Tú · '+raw);
+    if(reply.propuesta?.codigo==='9' && checkProposal(reply.propuesta,rows,allowed())){
+      await controller.stop('Parada solicitada por voz');return;
+    }
+    if(reply.propuesta) await controller.interpret(()=>reply.propuesta);
+    if(dialog===session)say(reply.respuesta);
+  }catch(e){if(dialog===session) await controller.stop(e.message,controller.active,true);}
+}
 el('arm').onclick=()=>{
   controller.arm();
+  if(controller.armed && isDialog()) startDialog();
   if(controller.armed && el('activation').value==='alexa' && provider()!=='local') startRecording();
 };
-el('activation').onchange=()=>controller.stop('Cambio de activación',false);
+el('activation').onchange=()=>{
+  controller.stop('Cambio de activación',false);
+  el('dialog-help').hidden=!isDialog();
+  if(isDialog()) el('provider').value='gemini';
+  for(const option of el('provider').options) {
+    option.disabled=(isDialog() && option.value!=='gemini') || (remote && option.value==='local');
+  }
+  update(controller.state,'');
+};
 el('cancel').onclick=()=>controller.stop('Cancelado',false);
 el('stop').onclick=()=>controller.stop();
 el('confirm').onclick=()=>controller.confirm();
@@ -133,7 +211,11 @@ async function startRecording(){
   }
 }
 el('finish').onclick=()=>mic.finish();
-el('phrase').onsubmit=e=>{e.preventDefault(); if(el('text').value.trim()) propose(null,el('text').value.trim());};
+el('phrase').onsubmit=e=>{
+  e.preventDefault();
+  const text=el('text').value.trim();
+  if(isDialog() && dialog) hear(text); else if(text && !isDialog()) propose(null,text);
+};
 el('health').onclick=health;
 el('login').onsubmit=async e=>{
   e.preventDefault(); if(loggingIn)return;
@@ -151,7 +233,7 @@ el('login').onsubmit=async e=>{
 el('mode').onchange=async()=>{
   await controller.stop('Cambio de destino',false);
   ws.close();connected=false;remote=el('mode').value==='aws';
-  el('provider').options[0].disabled=remote;
+  el('provider').options[0].disabled=remote || isDialog();
   if(remote && provider()==='local') el('provider').value='gemini';
   el('ws').textContent=remote?'Requiere sesión CONTROL':'Local';
   if(remote && api.token)ws.start();

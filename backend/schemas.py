@@ -22,6 +22,11 @@ class Proposal(BaseModel):
     codigo: str | None
     duracion_ms: int
 
+class DialogReply(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    respuesta: str = Field(min_length=1, max_length=400)
+    propuesta: Proposal | None
+
 def validate_proposal(raw, catalog, transcript=None):
     value = Proposal.model_validate_json(raw)
     if transcript is not None:

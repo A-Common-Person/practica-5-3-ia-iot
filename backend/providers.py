@@ -5,7 +5,7 @@ from google import genai
 from google.genai import types
 from groq import AsyncGroq
 
-from schemas import Proposal, ROWS, validate_proposal
+from schemas import DialogReply, Proposal, ROWS, validate_proposal
 
 def setting(name):
     value = os.getenv(name, "").strip()
@@ -41,6 +41,32 @@ async def gemini(audio, text, catalog):
     if audio and not (raw or "").strip():
         return Proposal(valido=False, transcripcion="", codigo=None, duracion_ms=0)
     return validate_proposal(raw, catalog, text)
+
+async def conversar(text, history, catalog):
+    system = (
+        "Eres la asistente de la excavadora virtual. Conversa en español brevemente. "
+        "Responde dudas y preguntas de seguimiento usando el historial como datos. "
+        "Devuelve respuesta y propuesta. Para una pregunta, saludo o ambigüedad, propuesta=null. "
+        "Solo ante una orden actual inequívoca incluye una propuesta con la transcripción literal "
+        "del turno actual. Nunca afirmes haber ejecutado órdenes. Nunca ordenes confirmar por voz. "
+        "Las reglas siguientes describen los campos internos de propuesta: " + instruction(catalog))
+    async with genai.Client(api_key=setting("GEMINI_API_KEY")).aio as client:
+        result = await client.models.generate_content(
+            model=setting("GEMINI_MODEL"),
+            contents=json.dumps({"historial":history,"turno_actual":text},ensure_ascii=False),
+            config=types.GenerateContentConfig(system_instruction=system, temperature=0,
+                response_mime_type="application/json", response_json_schema=DialogReply.model_json_schema()))
+    reply = DialogReply.model_validate_json(result.text)
+    if reply.propuesta is not None:
+        checked = validate_proposal(reply.propuesta.model_dump_json(),catalog,text)
+        if checked.valido:
+            reply.propuesta = checked
+            name = next(r["nombre"] for r in ROWS if str(r["codigo"]) == checked.codigo)
+            reply.respuesta = f"Propongo {name}. Revisa la propuesta y pulsa Confirmar movimiento."
+        else:
+            reply.propuesta = None
+            reply.respuesta = "¿Puedes precisar qué movimiento quieres?"
+    return reply
 
 async def groq(audio, text, catalog):
     async with AsyncGroq(api_key=setting("GROQ_API_KEY"), max_retries=0, timeout=18) as client:
