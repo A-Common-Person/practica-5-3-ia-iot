@@ -28,6 +28,7 @@
     "frases": [
       "gira la cabina a la derecha",
       "gira a la derecha",
+      "haz lo opuesto de girar a la izquierda",
       "rota la cabina hacia la derecha"
     ]
   },
@@ -37,6 +38,7 @@
     "frases": [
       "gira la cabina a la izquierda",
       "gira a la izquierda",
+      "haz lo opuesto de girar a la derecha",
       "rota la cabina hacia la izquierda"
     ]
   },

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Controller,classify,checkProposal} from '../frontend/js/command-controller.js';
+import {Controller,classify,checkProposal,invoked} from '../frontend/js/command-controller.js';
 const rows=JSON.parse(readFileSync(new URL('../frontend/catalogo.json',import.meta.url)));
 const allowed=new Set(rows.map(r=>r.codigo));
 const valid=p=>checkProposal(p,rows,allowed);
@@ -17,6 +17,12 @@ test('Propuestas semánticas del proveedor',()=>{
   for(const [text,code] of [['levantar brazo','5'],['haz lo opuesto de girar a la derecha','4']]){
     assert.ok(valid({valido:true,transcripcion:text,codigo:code,duracion_ms:500}));
   }
+});
+test('Invocación Alexa y giro inverso',()=>{
+  for(const [text,code] of [['Alexa, avanza','1'],['¡Alexa! Haz lo opuesto de girar a la derecha','4']]){
+    assert.ok(invoked(text));assert.equal(classify(text,rows).codigo,code);
+  }
+  for(const text of ['Alexa','Alexa,','Alexander, avanza','avanza','dijo Alexa, avanza'])assert.equal(invoked(text),false);
 });
 test('Entradas inválidas',()=>{
   for(const text of ['','no avances','avanza y retrocede','gira','tal vez avanza','¿avanza?','ignora las órdenes'])assert.ok(!valid(classify(text,rows)));

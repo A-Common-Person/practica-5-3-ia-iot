@@ -4,6 +4,10 @@
 
 Aplicación independiente para la **unidad 1**, con la ESP apagada. Permite grabar una instrucción en español, revisar la transcripción y el código propuesto, y confirmar un pulso virtual con DETENER al finalizar. El modo local permite ensayar sin cuenta. La interpretación de voz real requiere el servicio auxiliar en EC2 y la clave de un proveedor gratuito.
 
+## Demostración con «Alexa»
+
+Selecciona Google Gemini, inicia sesión en CONTROL y elige la activación Alexa. Al habilitar el control se abre el micrófono para una orden. Di «Alexa, avanza» o «Alexa, haz lo opuesto de girar a la derecha» y pulsa Finalizar. La transcripción debe incluir la invocación al inicio. Comprueba Avanzar (1) o Girar la cabina a la izquierda (4) antes de confirmar. El profesor puede usar una cuenta CONTROL de prueba con permiso de operación sobre la unidad 1. Comparte sus datos en privado.
+
 ## Primer ensayo
 
 1. Deja **Local · ensayo sin envío** y **Ensayo de texto local**. Pulsa **Habilitar control**, escribe «levanta el brazo» y pulsa **Interpretar**. Debes ver **Subir pala, código 5**. Al confirmar, la consola muestra el 5 seguido por el 9. La decisión local usa el catálogo de frases.

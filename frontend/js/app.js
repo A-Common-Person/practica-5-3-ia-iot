@@ -3,7 +3,7 @@ import {Api} from './api-client.js';
 import {monitor} from './ws-client.js';
 import {interpret} from './ai-client.js';
 import {AudioManager} from './audio-manager.js';
-import {Controller,checkProposal,classify} from './command-controller.js';
+import {Controller,checkProposal,classify,invoked} from './command-controller.js';
 import {el,log,wave} from './ui.js';
 
 const api=new Api(), mic=new AudioManager(wave), pending=new Map();
@@ -23,7 +23,7 @@ function update(state,message) {
   el('record').disabled=!idle;
   el('try').disabled=!idle; el('finish').disabled=state!=='GRABANDO';
   el('confirm').disabled=state!=='PROPUESTA';
-  for(const id of ['provider','mode','signin']) el(id).disabled=controller.active || !!controller.stopping || loggingIn;
+  for(const id of ['provider','mode','signin','activation']) el(id).disabled=controller.active || !!controller.stopping || loggingIn;
   if(state==='PROPUESTA') {
     const p=controller.proposal;
     el('json').textContent=JSON.stringify(p,null,2);
@@ -34,7 +34,9 @@ function update(state,message) {
     el('intent').textContent='—'; el('json').textContent='Sin propuesta'; el('transcript').textContent='—';
     el('latency').textContent='—'; el('hint').textContent=provider()==='local'?'Escribe una frase para ensayar o graba para escuchar tu micrófono.':'Graba una instrucción o escribe una frase de prueba.';
   }
-  if(state==='GRABANDO') el('hint').textContent='Grabando. Pulsa Finalizar al terminar de hablar.';
+  if(state==='GRABANDO') el('hint').textContent=el('activation').value==='alexa'?
+    'Di «Alexa» y la orden en una sola frase. Pulsa Finalizar cuando termines.':
+    'Grabando. Pulsa Finalizar al terminar de hablar.';
   if(state==='INTERPRETANDO') el('hint').textContent='Interpretando la instrucción…';
 }
 function match(e) {
@@ -94,6 +96,9 @@ async function propose(blob,text) {
       if(ticket===controller.epoch) el('ai').textContent='Error · '+selected;
       throw e;
     }
+    if(el('activation').value==='alexa' && p && !invoked(p.transcripcion)) {
+      p={valido:false,transcripcion:p.transcripcion,codigo:null,duracion_ms:0};
+    }
     if(ticket===controller.epoch) {
       el('latency').textContent=Math.round(performance.now()-start)+' ms';
       el('transcript').textContent=typeof p?.transcripcion==='string'?p.transcripcion:'—';
@@ -103,11 +108,16 @@ async function propose(blob,text) {
     return p;
   });
 }
-el('arm').onclick=()=>controller.arm();
+el('arm').onclick=()=>{
+  controller.arm();
+  if(controller.armed && el('activation').value==='alexa' && provider()!=='local') startRecording();
+};
+el('activation').onchange=()=>controller.stop('Cambio de activación',false);
 el('cancel').onclick=()=>controller.stop('Cancelado',false);
 el('stop').onclick=()=>controller.stop();
 el('confirm').onclick=()=>controller.confirm();
-el('record').onclick=async()=>{
+el('record').onclick=startRecording;
+async function startRecording(){
   const ticket=controller.epoch;
   controller.show('PREPARANDO','Abriendo el micrófono…');
   try {
@@ -121,7 +131,7 @@ el('record').onclick=async()=>{
   } catch(e) {
     if(ticket===controller.epoch) controller.stop('Micrófono: '+e.message+' · Habilita y usa el texto de prueba.',false,true);
   }
-};
+}
 el('finish').onclick=()=>mic.finish();
 el('phrase').onsubmit=e=>{e.preventDefault(); if(el('text').value.trim()) propose(null,el('text').value.trim());};
 el('health').onclick=health;

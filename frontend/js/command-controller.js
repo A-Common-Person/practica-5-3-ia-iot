@@ -2,8 +2,12 @@ export function normalize(text) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .replace(/[.,!¡]+/g,' ').trim().replace(/\s+/g,' ').replace(/^por favor | por favor$/g,'').trim();
 }
+const invocation = /^\s*[¡!]?alexa(?:[\s,.:;!¡-]+|$)/iu;
+export function invoked(text) {
+  return typeof text==='string' && invocation.test(text) && Boolean(text.replace(invocation,'').trim());
+}
 export function classify(text, rows) {
-  const query = normalize(text);
+  const query = normalize(text.replace(invocation,''));
   const match = rows.find(r => r.frases.some(phrase => normalize(phrase) === query));
   return {valido:!!match, transcripcion:text, codigo:match ? String(match.codigo) : null, duracion_ms:match ? 500 : 0};
 }

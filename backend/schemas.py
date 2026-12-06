@@ -27,6 +27,7 @@ def validate_proposal(raw, catalog, transcript=None):
     if transcript is not None:
         value.transcripcion = transcript
     words = normalize(value.transcripcion)
+    words = re.sub(r"^alexa(?:[\s:;-]+|$)", "", words).strip()
     actual = PHRASES.get(words)
     blocked = (not words or words == "gira" or
                re.search(r"\b(no|nunca|tampoco|quizas|tal vez|luego|despues)\b|[¿?]", words) or
