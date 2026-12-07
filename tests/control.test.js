@@ -8,6 +8,23 @@ const valid=p=>checkProposal(p,rows,allowed);
 function setup(send=async()=>{}) {
   return new Controller({send,update(){},ready:()=>true,canStop:()=>true,cancelCapture(){},validate:valid});
 }
+test('Orden automática se mantiene, se sustituye y termina con STOP',async()=>{
+  const sent=[];const ctl=setup(async code=>sent.push(code));
+  ctl.arm();
+  assert.ok(await ctl.sustain(classify('Alexa, avanza',rows)));
+  await new Promise(r=>setTimeout(r,600));
+  assert.equal(ctl.activeCode,1);assert.deepEqual(sent,[1]);
+  assert.ok(await ctl.sustain(classify('Alexa, gira a la izquierda',rows)));
+  assert.equal(ctl.activeCode,4);await ctl.stop();
+  assert.deepEqual(sent,[1,4,9]);assert.equal(ctl.activeCode,null);
+});
+test('Un acuse tardío de movimiento no reactiva después de parar',async()=>{
+  let ack;const sent=[];
+  const ctl=setup(async code=>{sent.push(code);if(code!==9)await new Promise(r=>{ack=r;});});
+  ctl.arm();const moving=ctl.sustain(classify('avanza',rows));
+  await ctl.stop();ack();assert.equal(await moving,false);
+  assert.deepEqual(sent,[1,9]);assert.equal(ctl.active,false);assert.equal(ctl.state,'DESARMADO');
+});
 test('Frases del catálogo y sinónimos',()=>{
   for(const r of rows) for(const text of r.frases){
     const p=classify(text,rows);assert.equal(p.codigo,String(r.codigo));assert.ok(valid(p));

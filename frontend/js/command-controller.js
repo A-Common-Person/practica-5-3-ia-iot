@@ -23,11 +23,11 @@ export function checkProposal(p, rows, allowed) {
 export class Controller {
   constructor({send, update, ready, canStop, cancelCapture, validate}) {
     Object.assign(this,{send,update,ready,canStop,cancelCapture,validate});
-    this.epoch=0; this.state='DESARMADO'; this.armed=false; this.active=false;
+    this.epoch=0; this.state='DESARMADO'; this.armed=false; this.active=false; this.activeCode=null;
   }
   show(state, message='') { this.state=state; this.update(state,message); }
   clear() {
-    this.epoch++; this.armed=false; this.proposal=null; this.active=false;
+    this.epoch++; this.armed=false; this.proposal=null; this.active=false; this.activeCode=null;
     clearTimeout(this.expire); clearTimeout(this.pulse); this.cancelCapture();
   }
   arm() {
@@ -58,6 +58,24 @@ export class Controller {
       this.proposal=Object.freeze({...p}); this.show('PROPUESTA');
       this.expire=setTimeout(()=>this.stop('La propuesta venció.',false),15000);
     } catch(e) { if(ticket===this.epoch) await this.stop(e.message,true,true); }
+  }
+  async sustain(p) {
+    if(!this.armed || this.state!=='HABILITADO' || !this.ready() || !this.validate(p)) return false;
+    const code=Number(p.codigo);
+    if(code===9){await this.stop();return false;}
+    const ticket=this.epoch;
+    this.active=true;
+    this.show('ENVIANDO');
+    try {
+      await this.send(code);
+      if(ticket!==this.epoch)return false;
+      this.activeCode=code;
+      this.show('HABILITADO');
+      return true;
+    } catch(error) {
+      if(ticket===this.epoch)await this.stop(error.message,true,true);
+      return false;
+    }
   }
   async confirm() {
     if (!this.armed || this.state!=='PROPUESTA' || !this.proposal || !this.ready()) return;

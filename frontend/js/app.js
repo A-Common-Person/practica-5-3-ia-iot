@@ -9,7 +9,8 @@ import {el,log,wave} from './ui.js';
 import {DialogMic} from './dialog-mic.js';
 import {ListenSession,voiceIntent} from './conversation.js';
 let dialog=null;
-const isDialog=()=>el('activation').value==='dialog';
+const automatic=()=>el('activation').value==='auto';
+const isDialog=()=>automatic() || el('activation').value==='dialog';
 const api=new Api(), mic=new AudioManager(wave), pending=new Map();
 let connected=false, restOK=false, remote=false, request=null, loggingIn=false, audioUrl=null;
 const provider=()=>el('provider').value;
@@ -26,6 +27,10 @@ function update(state,message) {
     dialog.listener.close(); dialog.meter.close();dialog.transcription.abort(); dialog=null; window.speechSynthesis?.cancel();
   }
   el('state').textContent=state;
+  el('confirm').hidden=automatic();
+  el('active-command').textContent=controller.stopping?'Solicitando parada…':
+    state==='ERROR'?'Revisar consola':controller.activeCode!=null?labels.get(controller.activeCode):
+    controller.active?'Orden en curso':'Sin orden activa';
   if(message) {el('hint').textContent=message;log(message);}
   const idle=state==='HABILITADO';
   el('arm').disabled=controller.armed || controller.active || !!controller.stopping || !ready();
@@ -125,12 +130,28 @@ controller.onPulseComplete=()=>{
     say('Pulso terminado. Te escucho.');
   }
 };
+function refreshVoices(){
+  const selected=el('voice').value;
+  el('voice').replaceChildren(new Option('Preferir voz femenina en español',''));
+  for(const voice of window.speechSynthesis?.getVoices() || []){
+    if(/^es(?:[-_]|$)/i.test(voice.lang))el('voice').add(new Option(voice.name,voice.voiceURI));
+  }
+  if([...el('voice').options].some(o=>o.value===selected))el('voice').value=selected;
+}
+refreshVoices();
+window.speechSynthesis?.addEventListener('voiceschanged',refreshVoices);
 function say(text) {
   if(dialog){dialog.lastReply=text;dialog.replyTime=performance.now();}
   el('hint').textContent=text; log('Asistente · '+text);
   if(window.speechSynthesis && window.SpeechSynthesisUtterance){
     window.speechSynthesis.cancel();
     const speech=new SpeechSynthesisUtterance(text);speech.lang='es-MX';
+    const voices=window.speechSynthesis.getVoices().filter(v=>/^es(?:[-_]|$)/i.test(v.lang));
+    const feminine=/sabina|dalia|helena|elvira|paulina|m[oó]nica|laura|luciana|paloma|conchita|female|femenina/i;
+    const voice=voices.find(v=>v.voiceURI===el('voice').value) || voices.find(v=>feminine.test(v.name)) ||
+      voices.find(v=>v.lang==='es-MX') || voices[0];
+    if(voice){speech.voice=voice;speech.lang=voice.lang;}
+    speech.pitch=1.12;
     window.speechSynthesis.speak(speech);
   }
 }
@@ -143,7 +164,7 @@ async function startDialog(){
     session.fallback=true;listener.close();
     try{
       await meter.fallback(async blob=>{
-        if(dialog!==session || session.pendingClip || window.speechSynthesis?.speaking)return;
+        if(dialog!==session || session.pendingClip || (!automatic() && window.speechSynthesis?.speaking))return;
         session.pendingClip=true;
         let result;
         try{
@@ -172,33 +193,54 @@ async function hear(raw){
   if(intent.kind==='stop') { await controller.stop('Escucha detenida');return; }
   const echo=raw.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   const previous=session.lastReply?.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  if(window.speechSynthesis?.speaking || (echo===previous && performance.now()-session.replyTime<12000)
+  if((window.speechSynthesis?.speaking && !invoked(raw)) || (echo===previous && performance.now()-session.replyTime<12000)
       || intent.kind==='ignore' || !controller.armed) return;
-  if(!['HABILITADO','PROPUESTA'].includes(controller.state)) return;
+  if(automatic() && invoked(raw) && controller.state==='ENVIANDO'){
+    session.nextCommand=raw;return;
+  }
+  if(automatic() && invoked(raw) && controller.state==='INTERPRETANDO'){
+    request?.abort();
+  }else if(!['HABILITADO','PROPUESTA'].includes(controller.state)) return;
+  const turn=session.turn=1+(session.turn || 0);
   session.awake=true;
-  if(intent.kind==='wake'){say('Te escucho.');return;}
+  if(intent.kind==='wake'){session.nextAddressed=true;say('Te escucho.');return;}
+  const addressed=invoked(raw) || session.nextAddressed===true;
+  session.nextAddressed=false;
   clearTimeout(controller.expire);controller.proposal=null;
   el('json').textContent='Sin propuesta';el('intent').textContent='—';
   controller.show('INTERPRETANDO');el('transcript').textContent=raw;
   const start=performance.now();
   try{
     request=new AbortController();
-    const reply=await interpret({provider:'gemini',text:intent.text,history:session.history,
+    const exact=automatic() && addressed ? classify(intent.text,rows) : null;
+    const reply=exact?.valido && checkProposal(exact,rows,allowed()) ? {propuesta:exact,respuesta:''} : await interpret({provider:'gemini',text:intent.text,history:session.history,
       token:api.token,signal:request.signal});
-    if(dialog!==session)return;
+    if(dialog!==session || session.turn!==turn)return;
     if(typeof reply.respuesta!=='string' || !('propuesta' in reply))throw Error('Actualiza el servicio de conversación en EC2.');
-    session.history.push({rol:'usuario',texto:intent.text},{rol:'asistente',texto:reply.respuesta});
-    session.history=session.history.slice(-8);
+
     controller.show('HABILITADO');
-    el('ai').textContent='Respondió · Gemini';
+    el('ai').textContent=reply.propuesta===exact && exact?'Catálogo local':'Respondió · Gemini';
     el('latency').textContent=Math.round(performance.now()-start)+' ms';
     el('transcript').textContent=raw;log('Tú · '+raw);
     if(reply.propuesta?.codigo==='9' && checkProposal(reply.propuesta,rows,allowed())){
       await controller.stop('Parada solicitada por voz');return;
     }
-    if(reply.propuesta) await controller.interpret(()=>reply.propuesta);
-    if(dialog===session)say(reply.respuesta);
-  }catch(e){if(dialog===session) await controller.stop(e.message,controller.active,true);}
+    let answer=reply.respuesta;
+    if(reply.propuesta && automatic()){
+      if(!addressed) answer='Para cambiar el movimiento, comienza la orden con Alexa.';
+      else if(await controller.sustain(reply.propuesta)){
+        answer=labels.get(controller.activeCode)+'.';
+        el('intent').textContent=answer;
+      }else answer='No se pudo activar ese movimiento.';
+    }else if(reply.propuesta) await controller.interpret(()=>reply.propuesta);
+    if(dialog===session){
+      session.history.push({rol:'usuario',texto:intent.text},{rol:'asistente',texto:answer});
+      session.history=session.history.slice(-8);
+      const next=session.nextCommand;
+      session.nextCommand=null;
+      if(next) await hear(next); else say(answer);
+    }
+  }catch(e){if(dialog===session && session.turn===turn) await controller.stop(e.message,controller.active,true);}
 }
 el('arm').onclick=()=>{
   controller.arm();

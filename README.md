@@ -14,6 +14,12 @@ Selecciona **Alexa · conversación por voz**, inicia sesión y habilita el micr
 
 **DETENER**, Escape o «detente» terminan la conversación, cancelan cualquier propuesta y envían STOP al destino seleccionado. La parada por voz se resuelve en el cliente al recibir la frase del reconocedor. El botón funciona también si falla el reconocimiento. Ocultar la página cierra la escucha. La compatibilidad y los permisos del reconocimiento dependen del navegador; este puede usar servicios externos para transcribir incluso mientras espera la invocación. La onda muestra la entrada real desde que se concede permiso. Si falla el reconocedor del navegador, el auxiliar de Gemini transcribe fragmentos con voz tras una pausa, incluso mientras espera «Alexa». Esta alternativa consume cuota y la parada por voz depende de la red. El historial existe en la memoria de la sesión.
 
+### Movimiento automático virtual
+
+En Configurar el control selecciona **Alexa · movimiento automático**, inicia sesión y habilita la escucha. Cada orden dirigida a Alexa sustituye la anterior. El estado se registra una sola vez por orden y se mantiene hasta otra orden, una parada o un fallo que desarme el control. El botón DETENER y la voz «detente» tienen prioridad. Las preguntas conservan el movimiento actual. El catálogo resuelve las frases conocidas y Gemini interpreta las demás. La confirmación manual y el pulso temporizado siguen disponibles en los otros modos.
+
+El selector de voz muestra las voces españolas disponibles en el dispositivo. Por defecto se da preferencia a una voz femenina conocida. El botón DETENER permanece visible al desplazarse.
+
 ## Primer ensayo
 
 1. Deja **Local · ensayo sin envío** y **Ensayo de texto local**. Pulsa **Habilitar control**, escribe «levanta el brazo» y pulsa **Interpretar**. Debes ver **Subir pala, código 5**. Al confirmar, la consola muestra el 5 seguido por el 9. La decisión local usa el catálogo de frases.
