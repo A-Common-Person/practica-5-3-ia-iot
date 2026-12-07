@@ -18,6 +18,17 @@ test('Orden automática se mantiene, se sustituye y termina con STOP',async()=>{
   assert.equal(ctl.activeCode,4);await ctl.stop();
   assert.deepEqual(sent,[1,4,9]);assert.equal(ctl.activeCode,null);
 });
+test('Detente conserva la habilitación para la siguiente orden',async()=>{
+  const sent=[];const ctl=setup(async code=>sent.push(code));
+  ctl.arm();await ctl.sustain(classify('avanza',rows));assert.ok(await ctl.halt());
+  assert.equal(ctl.armed,true);assert.equal(ctl.activeCode,null);
+  await ctl.sustain(classify('retrocede',rows));assert.deepEqual(sent,[1,9,2]);
+});
+test('Cerrar mientras se confirma DETENER impide rearmar',async()=>{
+  let resolve;const ctl=setup(()=>new Promise(done=>{resolve=done;}));
+  ctl.arm();const halt=ctl.halt();await ctl.stop('Pantalla oculta',false);
+  resolve();assert.equal(await halt,false);assert.equal(ctl.armed,false);
+});
 test('Un acuse tardío de movimiento no reactiva después de parar',async()=>{
   let ack;const sent=[];
   const ctl=setup(async code=>{sent.push(code);if(code!==9)await new Promise(r=>{ack=r;});});

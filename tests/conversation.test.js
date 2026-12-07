@@ -10,9 +10,10 @@ test('Ignora conversación ambiental hasta la invocación y admite seguimiento',
   assert.deepEqual(voiceIntent('¿y hacia el otro lado?',true),{kind:'turn',text:'¿y hacia el otro lado?'});
 });
 test('Detener tiene prioridad aunque la conversación esté dormida',()=>{
-  for(const text of ['¡Detente!','Alexa, detente','deja de escuchar','alto por favor']){
+  for(const text of ['¡Detente!','Alexa, detente','alto por favor']){
     assert.equal(voiceIntent(text,false).kind,'stop');
   }
+  assert.equal(voiceIntent('Alexa, deja de escuchar',true).kind,'end');
   assert.notEqual(voiceIntent('no te detengas',true).kind,'stop');
 });
 test('El reconocedor prioriza la parada y descarta resultados tardíos al cerrar',()=>{

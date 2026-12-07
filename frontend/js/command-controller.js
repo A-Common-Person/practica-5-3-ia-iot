@@ -59,6 +59,24 @@ export class Controller {
       this.expire=setTimeout(()=>this.stop('La propuesta venció.',false),15000);
     } catch(e) { if(ticket===this.epoch) await this.stop(e.message,true,true); }
   }
+  async halt() {
+    if(this.stopping || this.state==='PARANDO')return false;
+    this.clear();
+    const ticket=this.epoch;
+    this.show('PARANDO','Solicitando parada…');
+    try{
+      if(!this.canStop())throw Error('No se pudo enviar DETENER.');
+      await this.send(9);
+      if(this.epoch!==ticket)return false;
+      if(!this.ready())throw Error('Conexión interrumpida después de DETENER.');
+      this.armed=true;
+      this.show('HABILITADO');
+      return true;
+    }catch(error){
+      if(this.epoch===ticket)this.show('ERROR',error.message);
+      return false;
+    }
+  }
   async sustain(p) {
     if(!this.armed || this.state!=='HABILITADO' || !this.ready() || !this.validate(p)) return false;
     const code=Number(p.codigo);
@@ -83,11 +101,7 @@ export class Controller {
     if (codigo==='9') return this.stop();
     clearTimeout(this.expire); this.proposal=null; this.active=true; this.armed=false;
     const ticket=this.epoch; this.show('CONFIRMADO');
-    this.pulse=setTimeout(async()=>{
-      const stopped=ticket+1;
-      await this.stop('Fin del pulso · DETENER');
-      if(this.epoch===stopped && this.state==='DESARMADO') this.onPulseComplete?.();
-    },duracion_ms);
+    this.pulse=setTimeout(()=>this.stop('Fin del pulso · DETENER'),duracion_ms);
     try { await this.send(Number(codigo)); }
     catch(e) { if(ticket===this.epoch) await this.stop(e.message,true,true); }
   }

@@ -4,7 +4,8 @@ export function voiceIntent(raw, awake) {
   const addressed=wake.test(text), command=text.replace(wake,'').trim();
   const normalized=command.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .replace(/[.,!¡]/g,'').trim();
-  if(/^(?:por favor )?(?:detente|detener|alto|para|parate|deten todo|deten todos los movimientos|deten (?:el carrito|la excavadora|el movimiento)|deja de moverte|quiero que te detengas|deja de escuchar|termina la conversacion)(?: por favor)?$/.test(normalized))
+  if(/^(?:por favor )?(?:deja de escuchar|termina la conversacion)(?: por favor)?$/.test(normalized))return {kind:'end'};
+  if(/^(?:por favor )?(?:detente|detener|alto|para|parate|deten todo|deten todos los movimientos|deten (?:el carrito|la excavadora|el movimiento)|deja de moverte|quiero que te detengas)(?: por favor)?$/.test(normalized))
     return {kind:'stop'};
   if(!awake && !addressed)return {kind:'ignore'};
   return command ? {kind:'turn',text:command} : {kind:'wake'};
@@ -22,7 +23,7 @@ export class ListenSession {
       for(let i=e.resultIndex;i<e.results.length;i++){
         if(e.results[i].isFinal)parts.push(e.results[i][0].transcript.trim());
       }
-      const stop=parts.find(part=>voiceIntent(part,true).kind==='stop');
+      const stop=parts.find(part=>voiceIntent(part,true).kind==='end') || parts.find(part=>voiceIntent(part,true).kind==='stop');
       if(parts.length)receive(stop || parts.join(' '));
     };
     rec.onerror=e=>{

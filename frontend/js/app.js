@@ -9,8 +9,7 @@ import {el,log,wave} from './ui.js';
 import {DialogMic} from './dialog-mic.js';
 import {ListenSession,voiceIntent} from './conversation.js';
 let dialog=null;
-const automatic=()=>el('activation').value==='auto';
-const isDialog=()=>automatic() || el('activation').value==='dialog';
+const isDialog=()=>el('activation').value==='dialog';
 const api=new Api(), mic=new AudioManager(wave), pending=new Map();
 let connected=false, restOK=false, remote=false, request=null, loggingIn=false, audioUrl=null;
 const provider=()=>el('provider').value;
@@ -21,14 +20,12 @@ const controller=new Controller({send,update,ready,canStop:()=>!remote || Boolea
   cancelCapture:()=>{mic.cancel();request?.abort();},validate:p=>checkProposal(p,rows,allowed())});
 
 function update(state,message) {
-  if(state==='DESARMADO' && message==='Fin del pulso · DETENER' && dialog) dialog.finishing=true;
-  const endingPulse=dialog?.finishing && (!message || message==='Fin del pulso · DETENER');
-  if((state==='ERROR' || (state==='DESARMADO' && !endingPulse)) && dialog){
+  if((state==='ERROR' || state==='DESARMADO') && dialog){
     dialog.listener.close(); dialog.meter.close();dialog.transcription.abort(); dialog=null; window.speechSynthesis?.cancel();
   }
   el('state').textContent=state;
-  el('confirm').hidden=automatic();
-  el('active-command').textContent=controller.stopping?'Solicitando parada…':
+  el('confirm').hidden=isDialog();
+  el('active-command').textContent=(state==='PARANDO' || controller.stopping)?'Solicitando parada…':
     state==='ERROR'?'Revisar consola':controller.activeCode!=null?labels.get(controller.activeCode):
     controller.active?'Orden en curso':'Sin orden activa';
   if(message) {el('hint').textContent=message;log(message);}
@@ -123,13 +120,6 @@ async function propose(blob,text) {
     return p;
   });
 }
-controller.onPulseComplete=()=>{
-  if(dialog?.finishing){
-    dialog.finishing=false;controller.arm();
-    if(!controller.armed){controller.stop('Conversación terminada',false);return;}
-    say('Pulso terminado. Te escucho.');
-  }
-};
 function refreshVoices(){
   const selected=el('voice').value;
   el('voice').replaceChildren(new Option('Preferir voz femenina en español',''));
@@ -164,14 +154,15 @@ async function startDialog(){
     session.fallback=true;listener.close();
     try{
       await meter.fallback(async blob=>{
-        if(dialog!==session || session.pendingClip || (!automatic() && window.speechSynthesis?.speaking))return;
+        if(dialog!==session || session.pendingClip)return;
         session.pendingClip=true;
+        const generation=session.haltGeneration;
         let result;
         try{
           result=await interpret({provider:'gemini',blob,token:api.token,transcribe:true,signal:session.transcription.signal});
         }catch(e){if(dialog===session)controller.stop(e.message,controller.active,true);}
         finally{session.pendingClip=false;}
-        if(dialog===session && result?.transcripcion)await hear(result.transcripcion);
+        if(dialog===session && generation===session.haltGeneration && result?.transcripcion)await hear(result.transcripcion);
       });
       if(dialog===session){log(reason);el('hint').textContent='Micrófono activo · escucha con Gemini. Di «Alexa».';}
     }catch(e){if(dialog===session)controller.stop('Error al preparar audio: '+e.message,controller.active,true);}
@@ -186,19 +177,34 @@ async function startDialog(){
     if(dialog===session)controller.stop(detail[e.name] || 'Micrófono: '+e.message,false,true);
   }
 }
+async function haltDialog(session){
+  if(controller.state==='PARANDO')return;
+  session.turn=(session.turn || 0)+1;
+  session.nextCommand=null;session.nextAddressed=false;
+  session.haltGeneration=(session.haltGeneration || 0)+1;
+  window.speechSynthesis?.cancel();
+  if(await controller.halt() && dialog===session){
+    session.history.push({rol:'asistente',texto:'Movimiento detenido.'});
+    session.history=session.history.slice(-8);
+    const next=session.nextCommand;session.nextCommand=null;
+    if(next)await hear(next);else say('Movimiento detenido. Te escucho.');
+  }
+}
 async function hear(raw){
   const session=dialog;
   if(!session || !raw.trim()) return;
   const intent=voiceIntent(raw,session.awake);
-  if(intent.kind==='stop') { await controller.stop('Escucha detenida');return; }
+  if(intent.kind==='end'){await controller.stop('Escucha detenida');return;}
+  if(intent.kind==='stop'){await haltDialog(session);return;}
+  if(controller.state==='PARANDO' && invoked(raw)){session.nextCommand=raw;return;}
   const echo=raw.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   const previous=session.lastReply?.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   if((window.speechSynthesis?.speaking && !invoked(raw)) || (echo===previous && performance.now()-session.replyTime<12000)
       || intent.kind==='ignore' || !controller.armed) return;
-  if(automatic() && invoked(raw) && controller.state==='ENVIANDO'){
+  if(invoked(raw) && controller.state==='ENVIANDO'){
     session.nextCommand=raw;return;
   }
-  if(automatic() && invoked(raw) && controller.state==='INTERPRETANDO'){
+  if(invoked(raw) && controller.state==='INTERPRETANDO'){
     request?.abort();
   }else if(!['HABILITADO','PROPUESTA'].includes(controller.state)) return;
   const turn=session.turn=1+(session.turn || 0);
@@ -212,7 +218,7 @@ async function hear(raw){
   const start=performance.now();
   try{
     request=new AbortController();
-    const exact=automatic() && addressed ? classify(intent.text,rows) : null;
+    const exact=addressed ? classify(intent.text,rows) : null;
     const reply=exact?.valido && checkProposal(exact,rows,allowed()) ? {propuesta:exact,respuesta:''} : await interpret({provider:'gemini',text:intent.text,history:session.history,
       token:api.token,signal:request.signal});
     if(dialog!==session || session.turn!==turn)return;
@@ -223,16 +229,16 @@ async function hear(raw){
     el('latency').textContent=Math.round(performance.now()-start)+' ms';
     el('transcript').textContent=raw;log('Tú · '+raw);
     if(reply.propuesta?.codigo==='9' && checkProposal(reply.propuesta,rows,allowed())){
-      await controller.stop('Parada solicitada por voz');return;
+      await haltDialog(session);return;
     }
     let answer=reply.respuesta;
-    if(reply.propuesta && automatic()){
+    if(reply.propuesta){
       if(!addressed) answer='Para cambiar el movimiento, comienza la orden con Alexa.';
       else if(await controller.sustain(reply.propuesta)){
         answer=labels.get(controller.activeCode)+'.';
         el('intent').textContent=answer;
       }else answer='No se pudo activar ese movimiento.';
-    }else if(reply.propuesta) await controller.interpret(()=>reply.propuesta);
+    }
     if(dialog===session){
       session.history.push({rol:'usuario',texto:intent.text},{rol:'asistente',texto:answer});
       session.history=session.history.slice(-8);
