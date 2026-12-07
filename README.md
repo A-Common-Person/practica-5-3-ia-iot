@@ -2,7 +2,7 @@
 
 [Aplicación en GitHub Pages](https://a-common-person.github.io/practica-5-3-ia-iot/) · [Swagger del carrito](https://vehiculo-iot-erik.duckdns.org/docs)
 
-Aplicación independiente para la **unidad 1**, con la ESP apagada. Permite grabar una instrucción en español, revisar la transcripción y el código propuesto, y confirmar un pulso virtual con DETENER al finalizar. El modo local permite ensayar sin cuenta. La interpretación de voz real requiere el servicio auxiliar en EC2 y la clave de un proveedor gratuito.
+Aplicación independiente para la **unidad 1**, con ensayo local, registro virtual y control físico. Permite grabar una instrucción en español, revisar la transcripción y el código propuesto, y confirmar un pulso virtual con DETENER al finalizar. El modo local permite ensayar sin cuenta. La interpretación de voz real requiere el servicio auxiliar en EC2 y la clave de un proveedor gratuito.
 
 ## Demostración con «Alexa»
 
@@ -13,6 +13,8 @@ Selecciona Google Gemini, inicia sesión en CONTROL y elige la activación Alexa
 Selecciona **Alexa · conversación por voz**, inicia sesión y habilita el micrófono una vez. Con la página visible, el reconocimiento de voz del navegador espera «Alexa». Puedes decir el nombre solo o seguido de la primera frase. Gemini recibe los turnos posteriores y hasta ocho mensajes recientes de esa sesión. Responde en pantalla y en voz alta cuando el navegador dispone de síntesis. Prueba «Alexa», «¿Qué puedo hacer con la cabina?» y «¿Y hacia el otro lado?». Las preguntas no envían movimientos. Una orden dirigida a Alexa se ejecuta automáticamente y mantiene su estado virtual. Di «detente» para parar y seguir escuchando. Puedes enviar «Alexa, avanza» inmediatamente después del acuse de parada.
 
 **DETENER**, Escape o «deja de escuchar» paran la unidad y cierran la conversación. La compatibilidad y los permisos del reconocimiento dependen del navegador; este puede usar servicios externos para transcribir incluso mientras espera la invocación. La onda muestra la entrada real desde que se concede permiso. Si falla el reconocedor del navegador, el auxiliar de Gemini transcribe fragmentos con voz tras una pausa, incluso mientras espera «Alexa». Esta alternativa consume cuota y la parada por voz depende de la red. El historial existe en la memoria de la sesión.
+
+Para operar la unidad, elige **Carrito físico · ESP8266** e inicia sesión en CONTROL. El panel comprueba las capacidades del firmware con `GET /vehiculos/1/control/prueba` y espera la autenticación de `/ws/control/1`. Los movimientos que admite el joystick se mantienen con el firmware continuo y cambian al recibir otra orden. «Detente» libera el movimiento. Los accesorios y el firmware sin soporte continuo utilizan los pulsos confirmados del servidor. El monitor `/ws/vehiculos/1` muestra los eventos de la unidad. Si falla la conexión, revisa el estado del carrito y pulsa **Reconectar WSS**.
 
 La asistente usa automáticamente una voz femenina española disponible en el navegador, con preferencia por español de México. Si no encuentra una compatible, muestra la respuesta por escrito. El botón DETENER permanece visible al desplazarse.
 
@@ -136,4 +138,4 @@ La plataforma solicita únicamente el enlace al repositorio, el enlace HTTPS y c
 
 ## Integración futura con CONTROL
 
-Añadir voz como cuarta fuente seleccionable junto al joystick, cámara y sensores. Cada fuente entrega una propuesta con código original para la unidad. Un único controlador debe poseer el envío REST. Al cambiar de fuente, invalidar la generación pendiente, cancelar micrófono o sensores, emitir DETENER, comprobar el acuse y habilitar manualmente la nueva fuente. Conservar el monitor WSS y el catálogo comunes. Antes de integrar hardware se requieren watchdog independiente y parada física. Esta práctica se limita a la unidad virtual.
+Añadir voz como cuarta fuente seleccionable junto al joystick, cámara y sensores. Cada fuente entrega una propuesta con código original para la unidad. Un único controlador debe poseer el envío REST. Al cambiar de fuente, invalidar la generación pendiente, cancelar micrófono o sensores, emitir DETENER, comprobar el acuse y habilitar manualmente la nueva fuente. Conservar el monitor WSS y el catálogo comunes. Antes de integrar hardware se requieren watchdog independiente y parada física. El destino físico utiliza el protocolo existente del joystick.
