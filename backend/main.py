@@ -16,7 +16,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 from starlette.responses import JSONResponse
 
-from providers import PROVIDERS, conversar
+from providers import PROVIDERS, conversar, transcribir
 from schemas import DialogReply, Proposal, ROWS
 
 load_dotenv()
@@ -119,9 +119,12 @@ def decode(data, mime):
 @app.post("/voice/interpret", response_model=Proposal | DialogReply)
 async def interpret(catalog: Annotated[set, Depends(authorize)],
                     proveedor: Annotated[Literal["gemini","groq"], Form()],
+                    solo_transcribir: Annotated[bool, Form()] = False,
                     historial: Annotated[str | None, Form(max_length=5000)] = None,
                     audio: Annotated[UploadFile | None, File()] = None,
                     texto: Annotated[str | None, Form(max_length=400)] = None):
+    if solo_transcribir and (proveedor != "gemini" or audio is None or historial is not None):
+        raise HTTPException(422, "Solo se transcribe audio con Gemini")
     if (audio is None) == (not texto or not texto.strip()):
         raise HTTPException(422, "Envía audio o una frase de prueba")
     if historial is not None:
@@ -148,6 +151,9 @@ async def interpret(catalog: Annotated[set, Depends(authorize)],
         except (av.error.FFmpegError, ValueError, EOFError):
             raise HTTPException(422,"Audio ilegible o incompleto")
     try:
+        if solo_transcribir:
+            text = await asyncio.wait_for(transcribir(wav),timeout=25)
+            return Proposal(valido=False,transcripcion=text,codigo=None,duracion_ms=0)
         if historial is not None:
             return await asyncio.wait_for(conversar(texto,turns,catalog),timeout=25)
         return await asyncio.wait_for(PROVIDERS[proveedor](wav,texto,catalog), timeout=25)

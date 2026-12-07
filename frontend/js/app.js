@@ -6,6 +6,7 @@ import {AudioManager} from './audio-manager.js';
 import {Controller,checkProposal,classify,invoked} from './command-controller.js';
 import {el,log,wave} from './ui.js';
 
+import {DialogMic} from './dialog-mic.js';
 import {ListenSession,voiceIntent} from './conversation.js';
 let dialog=null;
 const isDialog=()=>el('activation').value==='dialog';
@@ -22,7 +23,7 @@ function update(state,message) {
   if(state==='DESARMADO' && message==='Fin del pulso · DETENER' && dialog) dialog.finishing=true;
   const endingPulse=dialog?.finishing && (!message || message==='Fin del pulso · DETENER');
   if((state==='ERROR' || (state==='DESARMADO' && !endingPulse)) && dialog){
-    dialog.listener.close(); dialog=null; window.speechSynthesis?.cancel();
+    dialog.listener.close(); dialog.meter.close();dialog.transcription.abort(); dialog=null; window.speechSynthesis?.cancel();
   }
   el('state').textContent=state;
   if(message) {el('hint').textContent=message;log(message);}
@@ -133,13 +134,35 @@ function say(text) {
     window.speechSynthesis.speak(speech);
   }
 }
-function startDialog(){
-  const listener=new ListenSession();
-  dialog={listener,awake:false,history:[]};
-  try {
-    listener.start(hear,reason=>controller.stop(reason,controller.active,true));
-  } catch {
-    el('hint').textContent='Reconocimiento de voz no disponible. Escribe «Alexa» para conversar o elige grabación manual.';
+async function startDialog(){
+  const listener=new ListenSession(), meter=new DialogMic(wave);
+  const session=dialog={listener,meter,transcription:new AbortController(),awake:false,history:[]};
+  el('hint').textContent='Solicitando acceso al micrófono…';
+  async function fallback(reason){
+    if(dialog!==session || session.fallback)return;
+    session.fallback=true;listener.close();
+    try{
+      await meter.fallback(async blob=>{
+        if(dialog!==session || session.pendingClip || window.speechSynthesis?.speaking)return;
+        session.pendingClip=true;
+        let result;
+        try{
+          result=await interpret({provider:'gemini',blob,token:api.token,transcribe:true,signal:session.transcription.signal});
+        }catch(e){if(dialog===session)controller.stop(e.message,controller.active,true);}
+        finally{session.pendingClip=false;}
+        if(dialog===session && result?.transcripcion)await hear(result.transcripcion);
+      });
+      if(dialog===session){log(reason);el('hint').textContent='Micrófono activo · escucha con Gemini. Di «Alexa».';}
+    }catch(e){if(dialog===session)controller.stop('Error al preparar audio: '+e.message,controller.active,true);}
+  }
+  try{
+    await meter.open();if(dialog!==session)return;
+    el('hint').textContent='Micrófono activo. Di «Alexa».';
+    try{listener.start(hear,fallback);}catch(e){await fallback(e.message);}
+  }catch(e){
+    const detail={NotAllowedError:'Permiso denegado. Permite el micrófono en los ajustes del sitio.',
+      NotFoundError:'No se encontró un dispositivo de entrada.',NotReadableError:'No se pudo abrir el dispositivo de entrada.'};
+    if(dialog===session)controller.stop(detail[e.name] || 'Micrófono: '+e.message,false,true);
   }
 }
 async function hear(raw){

@@ -1,6 +1,7 @@
 import {voiceUrl} from './config.js';
-export async function interpret({provider,blob,text,token,signal,history}) {
+export async function interpret({provider,blob,text,token,signal,history,transcribe}) {
   const data=new FormData(); data.append('proveedor',provider);
+  if(transcribe)data.append('solo_transcribir','true');
   if(history) data.append('historial',JSON.stringify(history));
   if(blob) data.append('audio',blob,'voz'); else data.append('texto',text);
   const response=await fetch(voiceUrl,{method:'POST',headers:{Authorization:'Bearer '+token},

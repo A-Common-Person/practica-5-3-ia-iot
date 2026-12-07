@@ -42,6 +42,14 @@ def wav(seconds,silent=False):
     return data.getvalue()
 
 class Endpoint(unittest.TestCase):
+    def test_transcription_never_proposes_motion(self):
+        async def heard(audio):
+            return "Alexa, avanza"
+        with patch("main.transcribir",heard):
+            response=self.client.post("/voice/interpret",data={"proveedor":"gemini","solo_transcribir":"true"},
+                                      files={"audio":("voz.wav",wav(.4),"audio/wav")})
+            self.assertEqual(response.json(),{"valido":False,"transcripcion":"Alexa, avanza","codigo":None,"duracion_ms":0})
+
     def test_dialog_turn_with_history(self):
         from schemas import DialogReply
         history=[{"rol":"usuario","texto":"¿Qué giros hay?"}]
