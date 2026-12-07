@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"backend"))
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from main import app, authorize
+from main import app, authorize, recent, reserve_call
 from providers import PROVIDERS
 from schemas import ROWS, Proposal, validate_proposal
 
@@ -33,6 +33,25 @@ class Validation(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 validate_proposal(raw(**change),codes)
         self.assertFalse(validate_proposal(raw(),{"1"}).valido)
+
+class RateLimit(unittest.TestCase):
+    def test_separate_buckets_and_expiry(self):
+        from fastapi import HTTPException
+        recent.clear()
+        with patch("main.time.monotonic",return_value=100):
+            for _ in range(16):
+                reserve_call(1,True)
+            for _ in range(8):
+                reserve_call(1,False)
+            for transcription in (True, False):
+                with self.assertRaises(HTTPException) as caught:
+                    reserve_call(1,transcription)
+                self.assertEqual(caught.exception.status_code,429)
+                self.assertEqual(caught.exception.headers["Retry-After"],"60")
+            reserve_call(2,False)
+        with patch("main.time.monotonic",return_value=160):
+            reserve_call(1,False)
+            reserve_call(1,True)
 
 def wav(seconds,silent=False):
     data=io.BytesIO()
@@ -63,7 +82,8 @@ class Endpoint(unittest.TestCase):
             self.assertEqual(response.json(),{"respuesta":"A izquierda o derecha.","propuesta":None})
     def setUp(self):
         self.client=TestClient(app)
-        app.dependency_overrides[authorize]=lambda: codes
+        recent.clear()
+        app.dependency_overrides[authorize]=lambda: (1,codes)
     def tearDown(self):
         app.dependency_overrides.clear()
         self.client.close()

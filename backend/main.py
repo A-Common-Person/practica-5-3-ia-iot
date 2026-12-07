@@ -1,5 +1,6 @@
 import asyncio
 import json
+import math
 import io
 import time
 import wave
@@ -73,17 +74,24 @@ async def authorize(credentials: Annotated[HTTPAuthorizationCredentials, Depends
                        if item["activo"] is True and item["id_vehiculo"] == 1}
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
         raise HTTPException(503, "No se pudo verificar la sesión y el catálogo")
+    return user, catalog & {str(r["codigo"]) for r in ROWS}
+
+
+def reserve_call(user, transcription):
+    bucket = "transcripciones" if transcription else "turnos"
+    limit = 16 if transcription else 8
     now = time.monotonic()
     for key in list(recent):
         if not recent[key] or recent[key][-1] <= now-60:
             del recent[key]
-    history = recent[user]
+    history = recent[(user,bucket)]
     while history and history[0] <= now-60:
         history.popleft()
-    if len(history) >= 8:
-        raise HTTPException(429, "Límite de ocho consultas por minuto")
+    if len(history) >= limit:
+        wait = max(1, math.ceil(history[0] + 60 - now))
+        raise HTTPException(429, f"Límite local de {limit} {bucket} por minuto. Espera {wait} s y vuelve a habilitar.",
+                            headers={"Retry-After":str(wait)})
     history.append(now)
-    return catalog & {str(r["codigo"]) for r in ROWS}
 
 def decode(data, mime):
     pcm = io.BytesIO()
@@ -117,12 +125,13 @@ def decode(data, mime):
     return decoded
 
 @app.post("/voice/interpret", response_model=Proposal | DialogReply)
-async def interpret(catalog: Annotated[set, Depends(authorize)],
+async def interpret(session: Annotated[tuple, Depends(authorize)],
                     proveedor: Annotated[Literal["gemini","groq"], Form()],
                     solo_transcribir: Annotated[bool, Form()] = False,
                     historial: Annotated[str | None, Form(max_length=5000)] = None,
                     audio: Annotated[UploadFile | None, File()] = None,
                     texto: Annotated[str | None, Form(max_length=400)] = None):
+    user, catalog = session
     if solo_transcribir and (proveedor != "gemini" or audio is None or historial is not None):
         raise HTTPException(422, "Solo se transcribe audio con Gemini")
     if (audio is None) == (not texto or not texto.strip()):
@@ -150,6 +159,7 @@ async def interpret(catalog: Annotated[set, Depends(authorize)],
                 return Proposal(valido=False,transcripcion="",codigo=None,duracion_ms=0)
         except (av.error.FFmpegError, ValueError, EOFError):
             raise HTTPException(422,"Audio ilegible o incompleto")
+    reserve_call(user, solo_transcribir)
     try:
         if solo_transcribir:
             text = await asyncio.wait_for(transcribir(wav),timeout=25)

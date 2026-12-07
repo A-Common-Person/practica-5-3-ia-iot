@@ -94,7 +94,7 @@ notepad .env
 .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
-Copia la plantilla únicamente en la primera instalación. El archivo `.env` queda fuera de Git. En Linux usa `.venv/bin/python`. Ejecuta un solo proceso del auxiliar para mantener el límite de ocho interpretaciones por minuto por usuario. PyAV decodifica WebM, Ogg, MP4 o WAV y entrega WAV mono a 16 kHz al proveedor. Se comprueban los bytes, la duración decodificada, los tipos y el catálogo.
+Copia la plantilla únicamente en la primera instalación. El archivo `.env` queda fuera de Git. En Linux usa `.venv/bin/python`. Ejecuta un solo proceso del auxiliar para mantener dos límites locales por usuario en una ventana móvil de 60 segundos: ocho turnos de interpretación o conversación y, por separado, dieciséis fragmentos de transcripción. El silencio descartado localmente en el servidor no consume turnos. PyAV decodifica WebM, Ogg, MP4 o WAV y entrega WAV mono a 16 kHz al proveedor. Se comprueban los bytes, la duración decodificada, los tipos y el catálogo.
 
 ### Configurar un proveedor gratuito
 
