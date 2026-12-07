@@ -14,14 +14,14 @@ Selecciona **Alexa · conversación por voz**, inicia sesión y habilita el micr
 
 **DETENER**, Escape o «deja de escuchar» paran la unidad y cierran la conversación. La compatibilidad y los permisos del reconocimiento dependen del navegador; este puede usar servicios externos para transcribir incluso mientras espera la invocación. La onda muestra la entrada real desde que se concede permiso. Si falla el reconocedor del navegador, el auxiliar de Gemini transcribe fragmentos con voz tras una pausa, incluso mientras espera «Alexa». Esta alternativa consume cuota y la parada por voz depende de la red. El historial existe en la memoria de la sesión.
 
-El selector de voz muestra las voces españolas disponibles en el dispositivo. Por defecto se da preferencia a una voz femenina conocida. El botón DETENER permanece visible al desplazarse.
+La asistente usa automáticamente una voz femenina española disponible en el navegador, con preferencia por español de México. Si no encuentra una compatible, muestra la respuesta por escrito. El botón DETENER permanece visible al desplazarse.
 
 ## Primer ensayo
 
 1. Deja **Local · ensayo sin envío** y **Ensayo de texto local**. Pulsa **Habilitar control**, escribe «levanta el brazo» y pulsa **Interpretar**. Debes ver **Subir pala, código 5**. Al confirmar, la consola muestra el 5 seguido por el 9. La decisión local usa el catálogo de frases.
 2. Repite con «no subas el brazo» y «avanza y retrocede». Deben rechazarse. **Grabar** en este modo permite escuchar el micrófono en el navegador. El audio se queda en la pestaña.
 3. Para usar IA real, configura el auxiliar, inicia sesión en CONTROL y selecciona Gemini o Groq. Puedes conservar el destino local mientras pruebas transcripción y latencia. Habilita el control otra vez después de cada cambio o error.
-4. Para registrar en RDS, elige **AWS · registro virtual**, espera **WSS conectado** y selecciona un proveedor. La ESP debe estar desconectada. Graba, finaliza, compara la frase y confirma antes de 15 segundos. El modo AWS exige una sesión, el catálogo activo y WSS disponible.
+4. Para registrar en RDS, elige **AWS · señal WSS virtual**, espera **WSS conectado** y selecciona un proveedor. La ESP debe estar desconectada. Graba, finaliza, compara la frase y confirma antes de 15 segundos. El modo AWS exige una sesión, el catálogo activo y WSS disponible.
 5. **DETENER** y **Escape** cancelan cualquier propuesta y envían el código 9 directamente si hay acceso REST. La captura y las peticiones de IA se invalidan al ocultar la página. Una consulta abortada puede haber llegado al servidor. Los temporizadores del navegador sirven para este laboratorio virtual.
 
 ## Arquitectura

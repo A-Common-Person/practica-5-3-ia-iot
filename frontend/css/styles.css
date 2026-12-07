@@ -7,3 +7,38 @@
 .proposal details{margin:1rem 0}.settings label{min-width:min(210px,100%)}
 
 .access{margin-top:1rem;border-top:1px solid #d5dfd6;padding-top:.65rem}.access summary{margin-bottom:.65rem}.access p{margin-bottom:0}
+
+:root {
+  color-scheme: dark;
+  --bg: #121518;
+  --panel: #1e2328;
+  --raised: #272d33;
+  --line: #44505a;
+  --text: #e9ecef;
+  --muted: #b2bcc5;
+  --accent: #ffc20e;
+}
+body { background: var(--bg); color: var(--text); font-family: Barlow, system-ui, sans-serif; }
+header { background: #171b1f; border-bottom: 2px solid var(--accent); }
+.brand { display: flex; gap: .4rem; align-items: center; font-size: 1.55rem; }
+.brand, h1, h2 { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; }
+.brand b, .eyebrow { color: var(--accent); }
+.eyebrow { letter-spacing: .15em; font-size: .78rem; }
+.heading { background: var(--bg); }
+.heading h1 { font-size: clamp(2rem, 5vw, 3.55rem); line-height: 1.1; }
+.card { background: var(--panel); border-color: var(--line); }
+.card h2 { font-size: 1.55rem; }
+.proposal { border-top-color: var(--accent); }
+button, input, select, .drive-status, .metrics span, pre { background: var(--raised); color: var(--text); border-color: #626c75; }
+button:hover:enabled { border-color: var(--accent); }
+button:disabled { color: var(--muted); background: var(--panel); border-color: var(--line); opacity: .65; }
+.primary { color: #171b1f; background: var(--accent); border-color: var(--accent); }
+.stop { color: white; background: #b33029; border-color: #b33029; }
+body :focus-visible { outline-color: var(--accent); }
+canvas { background: #191d21; background-image: linear-gradient(#ffffff0b 1px, transparent 1px), linear-gradient(90deg, #ffffff0b 1px, transparent 1px); background-size: 18px 18px; }
+.drive-status, #hint { border-left: 3px solid var(--accent); }
+#hint { background: var(--raised); padding: .65rem .8rem; }
+.metrics b, output, #active-command { font-family: "IBM Plex Mono", monospace; }
+time, footer, dt, .bar > span { color: var(--muted); }
+.access, #log li { border-color: var(--line); }
+[hidden] { display: none !important; }

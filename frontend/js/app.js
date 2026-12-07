@@ -23,6 +23,7 @@ function update(state,message) {
   if((state==='ERROR' || state==='DESARMADO') && dialog){
     dialog.listener.close(); dialog.meter.close();dialog.transcription.abort(); dialog=null; window.speechSynthesis?.cancel();
   }
+  el('reconnect').hidden=!remote || !api.token || connected || controller.active || loggingIn;
   el('state').textContent=state;
   el('confirm').hidden=isDialog();
   el('active-command').textContent=(state==='PARANDO' || controller.stopping)?'Solicitando parada…':
@@ -120,16 +121,8 @@ async function propose(blob,text) {
     return p;
   });
 }
-function refreshVoices(){
-  const selected=el('voice').value;
-  el('voice').replaceChildren(new Option('Preferir voz femenina en español',''));
-  for(const voice of window.speechSynthesis?.getVoices() || []){
-    if(/^es(?:[-_]|$)/i.test(voice.lang))el('voice').add(new Option(voice.name,voice.voiceURI));
-  }
-  if([...el('voice').options].some(o=>o.value===selected))el('voice').value=selected;
-}
-refreshVoices();
-window.speechSynthesis?.addEventListener('voiceschanged',refreshVoices);
+// Some browsers populate the voice list asynchronously after the first request.
+window.speechSynthesis?.getVoices();
 function say(text) {
   if(dialog){dialog.lastReply=text;dialog.replyTime=performance.now();}
   el('hint').textContent=text; log('Asistente · '+text);
@@ -137,11 +130,15 @@ function say(text) {
     window.speechSynthesis.cancel();
     const speech=new SpeechSynthesisUtterance(text);speech.lang='es-MX';
     const voices=window.speechSynthesis.getVoices().filter(v=>/^es(?:[-_]|$)/i.test(v.lang));
-    const feminine=/sabina|dalia|helena|elvira|paulina|m[oó]nica|laura|luciana|paloma|conchita|female|femenina/i;
-    const voice=voices.find(v=>v.voiceURI===el('voice').value) || voices.find(v=>feminine.test(v.name)) ||
-      voices.find(v=>v.lang==='es-MX') || voices[0];
-    if(voice){speech.voice=voice;speech.lang=voice.lang;}
-    speech.pitch=1.12;
+    const feminine=/\b(sabina|dalia|helena|elvira|paulina|m[oó]nica|laura|luciana|paloma|conchita|ximena|carlota|esperanza|salome|salomé|angelica|angélica|female|femenina)\b/i;
+    const candidates=voices.filter(v=>feminine.test(v.name));
+    const voice=candidates.find(v=>/^es[-_]MX$/i.test(v.lang)) || candidates[0];
+    if(!voice){
+      log('Audio de respuesta no disponible. Falta una voz femenina en español en este navegador.');
+      return;
+    }
+    speech.voice=voice;
+    speech.lang=voice.lang;
     window.speechSynthesis.speak(speech);
   }
 }
@@ -288,6 +285,7 @@ el('phrase').onsubmit=e=>{
   if(isDialog() && dialog) hear(text); else if(text && !isDialog()) propose(null,text);
 };
 el('health').onclick=health;
+el('reconnect').onclick=()=>ws.start();
 el('login').onsubmit=async e=>{
   e.preventDefault(); if(loggingIn)return;
   await controller.stop('Verificando sesión',false);

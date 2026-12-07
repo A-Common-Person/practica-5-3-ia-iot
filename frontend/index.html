@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Control por voz · Excavadora IoT</title><link rel="icon" href="favicon.svg">
+<meta name="theme-color" content="#171b1f"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&amp;family=Barlow+Condensed:wght@600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap"><title>Control por voz · Excavadora IoT</title><link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="vendor/bootstrap-grid.min.css"><link rel="stylesheet" href="css/styles.css"></head>
-<body><header><div class="shell bar"><span class="brand">Excavadora IoT</span><span>Unidad 1 · Laboratorio virtual</span></div></header>
-<main class="shell"><div class="heading"><div><p class="eyebrow">Práctica 5.3</p><h1>Control por voz</h1></div>
+<body><header><div class="shell bar"><strong class="brand"><img src="favicon.svg" alt="" width="36" height="36"> CONTROL <b>IoT</b></strong><span>Inteligencia artificial · 5.3</span></div></header>
+<main class="shell"><div class="heading"><div><p class="eyebrow">UNIDAD 01 · EXCAVADORA</p><h1>Control por voz</h1></div>
 <button id="stop" class="stop">■ &nbsp; DETENER <small>Esc</small></button></div>
-<section class="card settings"><h2>Configurar el control</h2><div class="selectors"><label>Destino<select id="mode"><option value="local">Local · ensayo sin envío</option><option value="aws">AWS · registro virtual</option></select></label>
-<label>Interpretación<select id="provider"><option value="local">Ensayo de texto local</option><option value="gemini">Google Gemini</option><option value="groq">Groq + Whisper</option></select></label><label>Activación<select id="activation"><option value="manual">Grabación manual</option><option value="alexa">Alexa · di su nombre y la orden</option><option value="dialog">Alexa · conversación por voz</option></select></label><label>Voz de la asistente<select id="voice"><option value="">Preferir voz femenina en español</option></select></label></div><details class="access" open><summary>Sesión de CONTROL</summary><form id="login"><label>Correo CONTROL<input type="email" autocomplete="username" id="email" required></label><label>Contraseña<input type="password" autocomplete="current-password" id="password" required></label><button id="signin">Iniciar sesión</button></form>
+<section class="card settings"><h2>Configurar el control</h2><div class="selectors"><label>Destino<select id="mode"><option value="local">Local · ensayo sin envío</option><option value="aws">AWS · señal WSS virtual</option></select></label>
+<label>Interpretación<select id="provider"><option value="local">Ensayo de texto local</option><option value="gemini">Google Gemini</option><option value="groq">Groq + Whisper</option></select></label><label>Activación<select id="activation"><option value="manual">Grabación manual</option><option value="alexa">Alexa · di su nombre y la orden</option><option value="dialog">Alexa · conversación por voz</option></select></label></div><details class="access" open><summary>Sesión de CONTROL</summary><form id="login"><label>Correo CONTROL<input type="email" autocomplete="username" id="email" required></label><label>Contraseña<input type="password" autocomplete="current-password" id="password" required></label><button id="signin">Iniciar sesión</button></form>
 <p id="session">La sesión de CONTROL permite consultar la IA y registrar movimientos en AWS.</p></details></section>
 <div class="drive-status"><span>Movimiento virtual</span><strong id="active-command" role="status">Sin orden activa</strong></div>
 <div class="row g-3"><section class="col-lg-7"><div class="card input"><div class="line"><h2>Micrófono</h2><output id="state">DESARMADO</output></div>
@@ -20,7 +20,7 @@
 <p>Con Gemini o Groq, tu grabación se envía al proveedor seleccionado. Habla a tu ritmo y pulsa Finalizar cuando termines. Una orden por grabación, hasta 60 segundos.</p>
 <form id="phrase"><label for="text">Entrada de texto de prueba</label><div class="actions"><input maxlength="400" id="text" placeholder="Ej. Levanta el brazo" required><button id="try" disabled>Interpretar</button></div></form>
 </div></section><section class="col-lg-5"><div class="card proposal"><h2>Última instrucción</h2><label>Transcripción</label><p id="transcript">—</p><dl><dt>Intención</dt><dd id="intent">—</dd><dt>Latencia de interpretación</dt><dd id="latency">—</dd></dl><details><summary>Detalles de interpretación</summary><pre id="json">Sin propuesta</pre></details><button class="primary" id="confirm" disabled>Confirmar movimiento</button></div></section></div>
-<section class="card"><div class="line"><h2>Conexión y monitoreo</h2><button id="health">Comprobar API</button></div>
+<section class="card"><div class="line"><h2>Conexión y monitoreo</h2><div class="actions"><button id="reconnect" hidden>Reconectar WSS</button><button id="health">Comprobar API</button></div></div>
 <div class="metrics"><span>IA <b id="ai">Sin verificar</b></span><span>API <b id="api">Sin verificar</b></span><span>WSS <b id="ws">Local</b></span><span>RDS <b id="rds">Sin verificar</b></span></div>
 
 <dl><dt>Último acuse HTTP</dt><dd id="http">—</dd><dt>Último evento WSS</dt><dd id="event">—</dd></dl></section>
