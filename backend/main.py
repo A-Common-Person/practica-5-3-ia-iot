@@ -1,6 +1,7 @@
 import asyncio
 import json
 import math
+import re
 import io
 import time
 import wave
@@ -93,6 +94,31 @@ def reserve_call(user, transcription):
                             headers={"Retry-After":str(wait)})
     history.append(now)
 
+def provider_limit(provider, exc):
+    name = "Gemini" if provider == "gemini" else "Groq"
+    headers = getattr(getattr(exc, "response", None), "headers", {})
+    delay = headers.get("retry-after", "")
+    payload = getattr(exc, "details", None)
+    error = payload.get("error", payload) if isinstance(payload, dict) else {}
+    daily = False
+    details = error.get("details") if isinstance(error, dict) else None
+    for item in details if isinstance(details, list) else []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("@type", "").endswith("RetryInfo") and not delay:
+            delay = item.get("retryDelay", "")
+        violations = item.get("violations")
+        if isinstance(violations, list):
+            daily |= any("perday" in str(v.get("quotaId", "")).lower()
+                         for v in violations if isinstance(v, dict))
+    if daily:
+        return HTTPException(429, f"{name}: alcanzaste el límite diario. Revisa la cuota de tu proyecto.")
+    if re.fullmatch(r"\d{1,8}(?:\.\d+)?s?", str(delay)):
+        seconds = max(1, math.ceil(float(str(delay).rstrip("s"))))
+        return HTTPException(429, f"{name} pide esperar {seconds} s antes de volver a habilitar.",
+                             headers={"Retry-After": str(seconds)})
+    return HTTPException(429, f"{name} ha limitado las solicitudes. Consulta las cuotas del proyecto.")
+
 def decode(data, mime):
     pcm = io.BytesIO()
     with av.open(io.BytesIO(data), options={"protocol_whitelist":"file,pipe"}, format={"audio/webm":"webm",
@@ -175,5 +201,5 @@ async def interpret(session: Annotated[tuple, Depends(authorize)],
         raise HTTPException(503, "Revisa la configuración del proveedor")
     except Exception as exc:
         if 429 in (getattr(exc,"status_code",None), getattr(exc,"code",None)):
-            raise HTTPException(429,"Cuota del proveedor agotada")
+            raise provider_limit(proveedor, exc)
         raise HTTPException(502,"No se obtuvo respuesta válida del proveedor")

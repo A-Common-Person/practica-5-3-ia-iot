@@ -35,6 +35,16 @@ class Validation(unittest.TestCase):
         self.assertFalse(validate_proposal(raw(),{"1"}).valido)
 
 class RateLimit(unittest.TestCase):
+    def test_provider_quota_guidance(self):
+        from main import provider_limit
+        problem = Exception()
+        details = [{"@type":"google.rpc.RetryInfo","retryDelay":"12.3s"}]
+        problem.details = {"error":{"details":details}}
+        self.assertEqual(provider_limit("gemini",problem).headers,{"Retry-After":"13"})
+        details.append({"violations":[{"quotaId":"RequestsPerDayPerProject"}]})
+        self.assertIn("diario",provider_limit("gemini",problem).detail)
+        self.assertIsNone(provider_limit("gemini",Exception()).headers)
+
     def test_separate_buckets_and_expiry(self):
         from fastapi import HTTPException
         recent.clear()
