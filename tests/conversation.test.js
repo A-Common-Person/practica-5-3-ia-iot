@@ -28,3 +28,31 @@ test('El reconocedor prioriza la parada y descarta resultados tardíos al cerrar
     assert.deepEqual(received,['detente']);
   }finally{delete globalThis.window;}
 });
+import {DialogMic} from '../frontend/js/dialog-mic.js';
+
+test('La pausa del altavoz descarta el fragmento parcial y los mensajes tardíos de Gemini',async t=>{
+  const track={enabled:true}, clips=[];
+  const original=globalThis.AudioWorkletNode;
+  globalThis.AudioWorkletNode=class {
+    port={close(){}};
+    connect(){}
+    disconnect(){}
+  };
+  t.after(()=>{if(original)globalThis.AudioWorkletNode=original;else delete globalThis.AudioWorkletNode;});
+  const mic=new DialogMic(()=>{});
+  mic.stream={getAudioTracks:()=>[track]};
+  mic.context={audioWorklet:{addModule:async()=>{}},sampleRate:16000};
+  mic.source={connect(){},disconnect(){}};
+  await mic.fallback(blob=>clips.push(blob));
+  const stale=mic.node.port.onmessage;
+  const frame={data:new Int16Array([1,2,3]).buffer};
+  mic.setPaused(true);
+  assert.equal(track.enabled,false);
+  stale(frame);
+  mic.setPaused(false);
+  assert.equal(track.enabled,true);
+  stale(frame);
+  assert.equal(clips.length,0);
+  mic.node.port.onmessage(frame);
+  assert.equal(clips.length,1);
+});

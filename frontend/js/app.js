@@ -21,10 +21,10 @@ const controller=new Controller({send,update,ready,canStop:()=>!remote || Boolea
 
 function update(state,message) {
   if((state==='ERROR' || state==='DESARMADO') && dialog){
-    dialog.listener.close(); dialog.meter.close();dialog.transcription.abort(); dialog=null; window.speechSynthesis?.cancel();
+    clearTimeout(dialog.resumeTimer);dialog.listener.close(); dialog.meter.close();dialog.transcription.abort(); dialog=null; window.speechSynthesis?.cancel();
   }
   el('reconnect').hidden=!remote || !api.token || connected || controller.active || loggingIn;
-  el('state').textContent=state;
+  el('state').textContent=dialog?.playback?'ALEXA HABLANDO':state;
   el('confirm').hidden=isDialog();
   el('active-command').textContent=(state==='PARANDO' || controller.stopping)?'Solicitando parada…':
     state==='ERROR'?'Revisar consola':controller.activeCode!=null?labels.get(controller.activeCode):
@@ -124,10 +124,10 @@ async function propose(blob,text) {
 // Some browsers populate the voice list asynchronously after the first request.
 window.speechSynthesis?.getVoices();
 function say(text) {
-  if(dialog){dialog.lastReply=text;dialog.replyTime=performance.now();}
+  const session=dialog;
+  if(!session)return;
   el('hint').textContent=text; log('Asistente · '+text);
   if(window.speechSynthesis && window.SpeechSynthesisUtterance){
-    window.speechSynthesis.cancel();
     const speech=new SpeechSynthesisUtterance(text);speech.lang='es-MX';
     const voices=window.speechSynthesis.getVoices().filter(v=>/^es(?:[-_]|$)/i.test(v.lang));
     const feminine=/\b(sabina|dalia|helena|elvira|paulina|m[oó]nica|laura|luciana|paloma|conchita|ximena|carlota|esperanza|salome|salomé|angelica|angélica|female|femenina)\b/i;
@@ -139,7 +139,28 @@ function say(text) {
     }
     speech.voice=voice;
     speech.lang=voice.lang;
-    window.speechSynthesis.speak(speech);
+    session.playback=speech;
+    session.haltGeneration=(session.haltGeneration || 0)+1;
+    session.listener.close();
+    session.meter.setPaused(true);
+    el('state').textContent='ALEXA HABLANDO';
+    function resume(){
+      if(dialog!==session || session.playback!==speech)return;
+      // Allow the last sound from the speaker to decay before opening a fresh turn.
+      clearTimeout(session.resumeTimer);
+      session.resumeTimer=setTimeout(()=>{
+        if(dialog!==session || session.playback!==speech)return;
+        session.playback=null;
+        session.meter.setPaused(false);
+        session.listen();
+        el('state').textContent=controller.state;
+        el('hint').textContent='Te escucho.';
+      },300);
+    }
+    speech.onend=resume;
+    speech.onerror=resume;
+    window.speechSynthesis.cancel();
+    try{window.speechSynthesis.speak(speech);}catch{resume();}
   }
 }
 async function startDialog(){
@@ -151,23 +172,28 @@ async function startDialog(){
     session.fallback=true;listener.close();
     try{
       await meter.fallback(async blob=>{
-        if(dialog!==session || session.pendingClip)return;
+        if(dialog!==session || session.playback || session.pendingClip)return;
         session.pendingClip=true;
         const generation=session.haltGeneration;
         let result;
         try{
           result=await interpret({provider:'gemini',blob,token:api.token,transcribe:true,signal:session.transcription.signal});
-        }catch(e){if(dialog===session)controller.stop(e.message,controller.active,true);}
+        }catch(e){if(dialog===session && generation===session.haltGeneration)controller.stop(e.message,controller.active,true);}
         finally{session.pendingClip=false;}
         if(dialog===session && generation===session.haltGeneration && result?.transcripcion)await hear(result.transcripcion);
       });
       if(dialog===session){log(reason);el('hint').textContent='Micrófono activo · escucha con Gemini. Di «Alexa».';}
     }catch(e){if(dialog===session)controller.stop('Error al preparar audio: '+e.message,controller.active,true);}
   }
+  let opened=false;
+  session.listen=()=>{
+    if(!opened || session.playback || session.fallback || dialog!==session)return;
+    try{listener.start(hear,fallback);}catch(e){fallback(e.message);}
+  };
   try{
     await meter.open();if(dialog!==session)return;
     el('hint').textContent='Micrófono activo. Di «Alexa».';
-    try{listener.start(hear,fallback);}catch(e){await fallback(e.message);}
+    opened=true;session.listen();
   }catch(e){
     const detail={NotAllowedError:'Permiso denegado. Permite el micrófono en los ajustes del sitio.',
       NotFoundError:'No se encontró un dispositivo de entrada.',NotReadableError:'No se pudo abrir el dispositivo de entrada.'};
@@ -189,15 +215,12 @@ async function haltDialog(session){
 }
 async function hear(raw){
   const session=dialog;
-  if(!session || !raw.trim()) return;
+  if(!session || session.playback || !raw.trim()) return;
   const intent=voiceIntent(raw,session.awake);
   if(intent.kind==='end'){await controller.stop('Escucha detenida');return;}
   if(intent.kind==='stop'){await haltDialog(session);return;}
   if(controller.state==='PARANDO' && invoked(raw)){session.nextCommand=raw;return;}
-  const echo=raw.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  const previous=session.lastReply?.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  if((window.speechSynthesis?.speaking && !invoked(raw)) || (echo===previous && performance.now()-session.replyTime<12000)
-      || intent.kind==='ignore' || !controller.armed) return;
+  if(intent.kind==='ignore' || !controller.armed)return;
   if(invoked(raw) && controller.state==='ENVIANDO'){
     session.nextCommand=raw;return;
   }
