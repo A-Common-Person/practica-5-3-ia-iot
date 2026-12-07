@@ -1,5 +1,4 @@
-import {DeviceControl} from './device-control.js';
-import {rows,labels,vehicle,unit,wsUrl,STOP} from './config.js';
+import {rows,labels,vehicle,STOP} from './config.js';
 import {Api} from './api-client.js';
 import {monitor} from './ws-client.js';
 import {interpret} from './ai-client.js';
@@ -14,28 +13,17 @@ const isDialog=()=>el('activation').value==='dialog';
 const api=new Api(), mic=new AudioManager(wave), pending=new Map();
 let connected=false, restOK=false, remote=false, request=null, loggingIn=false, audioUrl=null;
 const provider=()=>el('provider').value;
-let physical=false;
-const device=new DeviceControl(api,unit,wsUrl.replace('/ws/vehiculos/', '/ws/control/'),message=>{
-  el('device').textContent=message;log(message);update(controller.state,'');
-},message=>{
-  el('device').textContent=message;
-  controller.stop(message,false,true);
-});
-function connectChannels(){
-  ws.start();
-  if(physical){el('device').textContent='Buscando la ESP8266…';device.connect();}
-}
-const allowed=()=>physical ? new Set([...api.catalog.keys()].filter(code=>device.codes.has(code))) : remote || provider()!=='local' ? api.catalog : labels;
-const ready=()=>!loggingIn && (!remote || (connected && restOK && api.token && (!physical || device.ready))) &&
+const allowed=()=>remote || provider()!=='local' ? api.catalog : labels;
+const ready=()=>!loggingIn && (!remote || (connected && restOK && api.token)) &&
   (provider()==='local' ? !remote : Boolean(api.token));
-const controller=new Controller({send,update,ready,canStop:()=>!remote || Boolean(api.token && restOK && (!physical || device.ready)),
+const controller=new Controller({send,update,ready,canStop:()=>!remote || Boolean(api.token && restOK),
   cancelCapture:()=>{mic.cancel();request?.abort();},validate:p=>checkProposal(p,rows,allowed())});
 
 function update(state,message) {
   if((state==='ERROR' || state==='DESARMADO') && dialog){
     dialog.listener.close(); dialog.meter.close();dialog.transcription.abort(); dialog=null; window.speechSynthesis?.cancel();
   }
-  el('reconnect').hidden=!remote || !api.token || (connected && (!physical || device.ready)) || controller.active || loggingIn;
+  el('reconnect').hidden=!remote || !api.token || connected || controller.active || loggingIn;
   el('state').textContent=state;
   el('confirm').hidden=isDialog();
   el('active-command').textContent=(state==='PARANDO' || controller.stopping)?'Solicitando parada…':
@@ -79,7 +67,6 @@ const ws=monitor((message,ok)=>{
 },()=>api.token);
 
 async function send(code) {
-  if(physical)return device.send(code);
   if(!remote) {log('Local · '+labels.get(code)+' · '+code);return;}
   if(!api.catalog.has(code)) throw Error('Código inactivo en la unidad 1');
   const id=crypto.randomUUID();
@@ -245,11 +232,7 @@ async function hear(raw){
     if(reply.propuesta){
       if(!addressed) answer='Para cambiar el movimiento, comienza la orden con Alexa.';
       else if(await controller.sustain(reply.propuesta)){
-        answer=labels.get(Number(reply.propuesta.codigo))+'.';
-        if(physical && !device.gesture){
-          controller.active=false;controller.activeCode=null;
-          controller.show('HABILITADO');
-        }
+        answer=labels.get(controller.activeCode)+'.';
         el('intent').textContent=answer;
       }else answer='No se pudo activar ese movimiento.';
     }
@@ -302,31 +285,27 @@ el('phrase').onsubmit=e=>{
   if(isDialog() && dialog) hear(text); else if(text && !isDialog()) propose(null,text);
 };
 el('health').onclick=health;
-el('reconnect').onclick=connectChannels;
+el('reconnect').onclick=()=>ws.start();
 el('login').onsubmit=async e=>{
   e.preventDefault(); if(loggingIn)return;
   await controller.stop('Verificando sesión',false);
-  loggingIn=true;device.close();ws.close();connected=false;api.clear();el('ws').textContent='Sin sesión';
+  loggingIn=true;ws.close();connected=false;api.clear();el('ws').textContent='Sin sesión';
   el('session').textContent='Verificando acceso a la unidad 1…';update(controller.state,'');
   const pass=el('password').value;el('password').value='';
   try {
     const name=await api.login(el('email').value.trim(),pass);
     restOK=true; el('session').textContent='Sesión activa · '+name+' · Mandos activos: '+[...api.catalog.keys()].map(code=>labels.get(code)+' ('+code+')').join(', ');el('api').textContent='Disponible';
-    if(remote)connectChannels(); await health();
+    if(remote)ws.start(); await health();
   } catch(e){el('session').textContent=e.message;log(e.message);}
   finally{loggingIn=false; update(controller.state,'');}
 };
 el('mode').onchange=async()=>{
   await controller.stop('Cambio de destino',false);
-  device.close();ws.close();connected=false;
-  physical=el('mode').value==='device';remote=el('mode').value!=='local';
-  el('device-status').hidden=!physical;
-  el('device').textContent='Requiere sesión CONTROL';
-  el('movement-label').textContent=physical?'Movimiento del carrito':'Movimiento virtual';
+  ws.close();connected=false;remote=el('mode').value==='aws';
   el('provider').options[0].disabled=remote || isDialog();
   if(remote && provider()==='local') el('provider').value='gemini';
   el('ws').textContent=remote?'Requiere sesión CONTROL':'Local';
-  if(remote && api.token)connectChannels();
+  if(remote && api.token)ws.start();
   el('ai').textContent='Sin verificar';update(controller.state,'');
 };
 el('provider').onchange=()=>{controller.stop('Cambio de intérprete',false);el('ai').textContent='Sin verificar';};
