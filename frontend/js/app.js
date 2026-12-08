@@ -11,7 +11,7 @@ import {ListenSession,voiceIntent} from './conversation.js';
 let dialog=null;
 const isDialog=()=>el('activation').value==='dialog';
 const api=new Api(), mic=new AudioManager(wave), pending=new Map();
-let connected=false, restOK=false, remote=false, request=null, loggingIn=false, audioUrl=null;
+let connected=false, restOK=false, remote=el('mode').value==='aws', request=null, loggingIn=false, audioUrl=null;
 const provider=()=>el('provider').value;
 const allowed=()=>remote || provider()!=='local' ? api.catalog : labels;
 const ready=()=>!loggingIn && (!remote || (connected && restOK && api.token)) &&
@@ -339,4 +339,6 @@ for(const r of rows) {
   const li=document.createElement('li');li.textContent=r.codigo+' · '+r.nombre+' — «'+r.frases[0]+'»';
   el('examples').append(li);
 }
+el('dialog-help').hidden=!isDialog();
+el('provider').options[0].disabled=remote || isDialog();
 wave(null); update(controller.state,'');
