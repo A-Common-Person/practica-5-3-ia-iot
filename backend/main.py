@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 import av
 import httpx
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
@@ -61,18 +61,19 @@ recent = defaultdict(deque)
 formats = {"audio/webm":"matroska,webm", "audio/ogg":"ogg", "audio/mp4":"mov,mp4,m4a,3gp,3g2,mj2",
            "audio/wav":"wav"}
 
-async def authorize(credentials: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
+async def authorize(credentials: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())],
+                    id_vehiculo: Annotated[int, Query(gt=0, le=2**31-1)] = 1):
     headers = {"Authorization": "Bearer " + credentials.credentials}
     try:
         async with httpx.AsyncClient(base_url=API, headers=headers, timeout=5) as client:
-            me, commands = await asyncio.gather(client.get("/auth/me"), client.get("/vehiculos/1/comandos"))
+            me, commands = await asyncio.gather(client.get("/auth/me"), client.get(f"/vehiculos/{id_vehiculo}/comandos"))
             for reply in (me, commands):
                 if reply.status_code in (401,403):
-                    raise HTTPException(reply.status_code, "Se requiere acceso a la unidad 1")
+                    raise HTTPException(reply.status_code, "Se requiere acceso a la unidad seleccionada")
                 reply.raise_for_status()
             user = me.json()["id_usuario"]
             catalog = {str(item["codigo"]) for item in commands.json()
-                       if item["activo"] is True and item["id_vehiculo"] == 1}
+                       if item["activo"] is True and item["id_vehiculo"] == id_vehiculo}
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
         raise HTTPException(503, "No se pudo verificar la sesión y el catálogo")
     return user, catalog & {str(r["codigo"]) for r in ROWS}
